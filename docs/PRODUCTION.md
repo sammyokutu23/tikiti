@@ -19,6 +19,9 @@ items below.
 - Settlement and payouts to organizers are **not implemented**. They need provider support
   (split payments or B2C), KYC for organizers, and a payout ledger. Never pay unverified or
   suspended organizers.
+- Resale sellers are paid instantly over M-Pesa B2C once `DARAJA_B2C_*` is set (see
+  `docs/RESALE.md`). Keep the B2C account funded from the Paybill, or payouts fail and show under
+  `/admin/resale → Payouts & reports → Failed`.
 - Don't run the mock provider (`/pay/mock`) in production: set `MPESA_PROVIDER=daraja` and
   `CARD_PROVIDER` to a real provider or `disabled`.
 - Run `npm run worker` as a separate process (`JOBS_INLINE_WORKER=false`). It also reconciles

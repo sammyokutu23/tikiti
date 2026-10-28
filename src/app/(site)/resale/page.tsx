@@ -25,7 +25,7 @@ export default async function ResaleMarketplacePage({ searchParams }: PageProps<
           </p>
           <h1 className="text-3xl font-extrabold tracking-tight sm:text-5xl">Resale marketplace</h1>
           <p className="text-white/75 sm:text-lg">
-            Buy tickets from fans who can&apos;t go, or sell yours, including tickets bought on other platforms. Sellers are paid after the event, so every purchase is protected.
+            Buy tickets from fans who can&apos;t go, or sell yours, including tickets bought on other platforms. Sellers are paid on M-Pesa the moment their ticket sells, and buyers who can&apos;t get in are refunded.
           </p>
           <div className="flex flex-wrap gap-3 pt-1">
             <ButtonLink href="/resale/sell" size="lg">
@@ -42,7 +42,7 @@ export default async function ResaleMarketplacePage({ searchParams }: PageProps<
         {[
           { icon: BadgeCheck, title: "TikoSoko tickets are reissued", body: "The seller's QR code is cancelled and you get a brand-new ticket in your name." },
           { icon: ShieldCheck, title: "Outside tickets are reviewed", body: "Our team checks the ticket and proof of purchase before it's listed." },
-          { icon: Wallet, title: "Sellers are paid after the event", body: "If a ticket doesn't work, report it and you're refunded in full." },
+          { icon: Wallet, title: "Sellers are paid instantly", body: "The money goes to their M-Pesa as soon as it sells. If a ticket doesn't work, report it and you're refunded in full." },
         ].map(({ icon: Icon, title, body }) => (
           <div key={title} className="flex gap-3 rounded-3xl border border-line bg-surface/70 p-4">
             <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-mint text-[#3a2500]">

@@ -9,14 +9,23 @@ platforms (Mookh, Ticketsasa, the organizer directly…). Code lives in `src/ser
 |---|---|---|
 | Goes live | Immediately | After an admin reviews the ticket file and proof of purchase |
 | On sale | Seller's ticket is **revoked**, buyer gets a **new ticket** (new code + QR) | Buyer downloads the seller's ticket file |
-| Seller payout released | 24 h after the event ends | 72 h after the event ends |
-| Buyer protection | Ticket can't be used twice (old QR scans as revoked) | Buyer can report a problem until the payout is released; admin refunds or pays the seller |
+| Seller payout | Instantly, the moment it sells (M-Pesa B2C) | Instantly, the moment it sells (M-Pesa B2C) |
+| Buyer protection | Ticket can't be used twice (old QR scans as revoked); reports until 24 h after the event | Buyer can report a problem until 72 h after the event; an admin may refund them |
 
 - **Price:** set freely by the seller (no cap), whole shillings, KES 50 to 220,000.
 - **Fee:** the buyer pays the price + **10%**, rounded up to a whole shilling. The seller receives
   the full price. The organizer earns nothing on a resale and their reports are unaffected.
-- **Payouts are manual:** an admin sends the money from the M-Pesa org portal and records the
-  receipt at `/admin/resale → Payouts & disputes`. Nothing moves money automatically.
+- **Payouts are instant:** when a resale booking is confirmed, a `resale.payout` job sends the
+  asking price to the seller's M-Pesa over Daraja **B2C** (`src/server/resale/payouts.ts`,
+  `src/server/payments/providers/daraja/b2c.ts`). M-Pesa posts the outcome to
+  `/api/payments/b2c/result/{token}` (or `/timeout/{token}`), which marks the payout paid (with the
+  B2C receipt) or failed. Set the `DARAJA_B2C_*` variables (see `.env.example`); without them payouts
+  wait as "Waiting to send" for an admin to pay from the org portal and record the receipt.
+- **Never paid twice:** a payout moves to `sending` with a fresh OriginatorConversationID *before*
+  the request leaves. Only a definite rejection puts it back; a timeout or unreadable reply stays
+  `sending` until M-Pesa's result arrives or an admin checks the portal ("Not sent (checked portal)").
+- **Refund risk:** the seller is paid before the event, so a buyer refunded later (upheld report,
+  event cancelled) is refunded at TikoSoko's cost. A payout that hasn't gone out yet is cancelled.
 
 ## How it plugs into bookings
 
@@ -36,7 +45,7 @@ M-Pesa (STK + reconciliation), the status page, refunds and emails unchanged:
 
 ## Outside tickets
 
-- **Seller flow** (`/resale/sell/outside`): upload ticket + proof → **Scan ticket details** (optional; an
+- **Seller flow** (`/resale/sell`; the old `/resale/sell/outside` redirects there): upload ticket + proof → **Scan ticket details** (optional; an
   OpenAI vision model reads the file and fills the form, see `src/server/resale/scan.ts`, needs
   `OPENAI_API_KEY` + `OPENAI_SCAN_MODEL`; the button is hidden without them) → check details → set
   price → submit for review. Sellers can **withdraw from listings** at `/resale/mine` while pending or live.
@@ -61,9 +70,12 @@ external: pending_review ──approve──▶ active ──paid──▶ sold 
 active / pending_review ──seller withdraws──▶ cancelled
 active / pending_review ──event over or cancelled, ticket used/refunded──▶ closed  (worker, every minute)
 
-payout: held ──release time passed, admin records receipt──▶ paid
-held ──buyer reports problem──▶ disputed ──admin: pay seller──▶ held
-                                         └─admin: refund buyer──▶ cancelled (booking refunded)
+payout: held ──B2C request accepted──▶ sending ──result OK──▶ paid
+                                               └─error / queue timeout──▶ failed ──admin: send again──▶ held
+held | sending | failed ──admin records a manual receipt──▶ paid
+held | failed ──buyer reports problem──▶ disputed ──admin: side with seller──▶ held (sent)
+                                                  └─admin: refund buyer──▶ cancelled (booking refunded)
+sending | paid ──buyer reports problem──▶ (status unchanged, report open) ──admin: refund buyer──▶ booking refunded, TikoSoko's cost
 ```
 
 ## Emails

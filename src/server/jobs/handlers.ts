@@ -4,6 +4,7 @@ import { processRefund } from "../payments/service";
 import { handlePaymentWebhook } from "../payments/service";
 import { MOCK_SIGNATURE_HEADER } from "../payments/providers/mock";
 import { processMpesaCallbackEvent } from "../payments/mpesa";
+import { sendPayout } from "../resale/payouts";
 import { markVerificationError, verifyExternalListing } from "../resale/verify";
 import { registerJobHandler } from "./queue";
 
@@ -41,4 +42,9 @@ registerJobHandler("resale.verify", async (payload, job) => {
     if (job.attempts >= job.maxAttempts) await markVerificationError(listingId, "The checks couldn't run. Use “Run checks again”, or review the ticket by hand.");
     throw err;
   }
+});
+
+/** Sends a resale seller their money over M-Pesa B2C (no-op when B2C isn't set up). */
+registerJobHandler("resale.payout", async (payload, job) => {
+  await sendPayout(String(payload.payoutId), { isLast: job.attempts >= job.maxAttempts });
 });

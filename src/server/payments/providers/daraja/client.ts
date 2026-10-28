@@ -49,7 +49,7 @@ export function stkPassword(shortcode: string, passkey: string, timestamp: strin
 
 // ─── HTTP plumbing ───────────────────────────────────────────────────────────
 
-type RawResponse = { status: number; json: Record<string, unknown> | null; text: string };
+export type RawResponse = { status: number; json: Record<string, unknown> | null; text: string };
 
 /** Network failures where the request certainly never left this machine. */
 const NOT_SENT_CODES = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "ERR_INVALID_URL", "CERT_HAS_EXPIRED", "UNABLE_TO_VERIFY_LEAF_SIGNATURE"]);
@@ -77,7 +77,7 @@ async function request(url: string, init: RequestInit, timeoutMs: number): Promi
   return { status: res.status, json, text };
 }
 
-function errorFields(json: Record<string, unknown> | null) {
+export function errorFields(json: Record<string, unknown> | null) {
   return {
     code: typeof json?.errorCode === "string" ? json.errorCode : null,
     message: typeof json?.errorMessage === "string" ? json.errorMessage.slice(0, 300) : null,
@@ -136,7 +136,7 @@ function isInvalidToken(res: RawResponse) {
 }
 
 /** POST with a bearer token; on an invalid-token rejection, refresh once and retry. */
-async function authedPost(cfg: DarajaConfig, path: string, body: unknown): Promise<RawResponse> {
+export async function authedPost(cfg: DarajaConfig, path: string, body: unknown): Promise<RawResponse> {
   const send = async (token: string) =>
     request(`${cfg.baseUrl}${path}`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(body) }, cfg.timeoutMs);
   let res = await send(await getAccessToken(cfg));
@@ -166,7 +166,7 @@ export type StkPushAccepted = {
   customerMessage: string;
 };
 
-const BUSY_CODES = new Set(["500.003.02", "500.003.03"]);
+export const BUSY_CODES = new Set(["500.003.02", "500.003.03"]);
 
 export async function stkPush(cfg: DarajaConfig, input: StkPushInput): Promise<StkPushAccepted> {
   if (!Number.isInteger(input.amountKes) || input.amountKes < 1) throw new Error("STK amount must be a positive whole number of KES");

@@ -30,7 +30,7 @@ const CHAPTERS = [
     tone: "bg-fg/8 text-fg",
     kicker: "Plans changed?",
     title: "Pass it on to another fan",
-    body: "List your ticket on TikoSoko Resale. The buyer gets a fresh or checked ticket, and you're paid on M-Pesa after the event.",
+    body: "List your ticket on TikoSoko Resale. The buyer gets a fresh or checked ticket, and you're paid on M-Pesa the moment it sells.",
   },
 ];
 
@@ -48,7 +48,7 @@ export function HomeStory() {
         </h2>
         <p className="text-muted sm:text-lg">
           <b className="text-fg">Soko</b> means market. We built TikoSoko because too many fans paid for fake tickets and forwarded screenshots on WhatsApp and Instagram.
-          Here, every ticket is real, every resale is checked, and a seller&apos;s money is held until after the show.
+          Here, every ticket is real, every resale is checked, and if a resale ticket doesn&apos;t get you in, you get your money back.
         </p>
       </div>
 

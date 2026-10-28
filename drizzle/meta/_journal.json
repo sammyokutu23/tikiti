@@ -64,6 +64,13 @@
       "when": 1792743645022,
       "tag": "0008_resale_checks",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1793173168149,
+      "tag": "0009_resale_instant_payouts",
+      "breakpoints": true
     }
   ]
 }

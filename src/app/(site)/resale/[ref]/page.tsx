@@ -9,7 +9,7 @@ import { formatAmount, formatMoney } from "@/lib/money";
 import { formatPhone } from "@/lib/utils";
 import { getCurrentUser } from "@/server/auth/session";
 import { getBuyableListing } from "@/server/resale/listings";
-import { PAYOUT_HOLD_HOURS, resaleFeeMinor } from "@/server/resale/policy";
+import { REPORT_WINDOW_HOURS, resaleFeeMinor } from "@/server/resale/policy";
 import { ResaleBuyForm } from "../forms";
 
 export const metadata = { title: "Resale ticket" };
@@ -56,7 +56,7 @@ export default async function ResaleListingPage({ params }: PageProps<"/resale/[
 
           {external ? (
             <Alert tone="info" title="Bought on another platform">
-              This ticket was bought{listing.externalPlatform ? ` on ${listing.externalPlatform}` : " elsewhere"}. Our team checked the ticket and the seller&apos;s proof of purchase before listing it. After you pay you&apos;ll download the seller&apos;s ticket file. If it doesn&apos;t get you in, report it from your booking page within {PAYOUT_HOLD_HOURS.external} hours after the event for a full refund.
+              This ticket was bought{listing.externalPlatform ? ` on ${listing.externalPlatform}` : " elsewhere"}. Our team checked the ticket and the seller&apos;s proof of purchase before listing it. After you pay you&apos;ll download the seller&apos;s ticket file. If it doesn&apos;t get you in, report it from your booking page within {REPORT_WINDOW_HOURS.external} hours after the event for a full refund.
             </Alert>
           ) : (
             <Alert tone="success" title="Verified TikoSoko ticket">

@@ -14,7 +14,8 @@ export type JobType =
   | "refund.process"
   | "payment.mock_webhook"
   | "payment.mpesa_callback"
-  | "resale.verify";
+  | "resale.verify"
+  | "resale.payout";
 
 /**
  * Throw (or attach these fields to an error) from a handler to steer retries:

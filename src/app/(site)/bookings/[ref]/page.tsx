@@ -16,6 +16,7 @@ import { PlanPanel } from "../plan-panel";
 import { Flash } from "@/components/dash/flash";
 import { planView } from "@/server/plans/service";
 import { openListingsForTickets, resaleForBooking } from "@/server/resale/listings";
+import { reportDeadline } from "@/server/resale/policy";
 import { disputeResaleAction } from "../../resale/actions";
 
 export const metadata = { title: "Your booking", robots: { index: false } };
@@ -67,7 +68,8 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
   const outsideTicket = resale?.listing.kind === "external";
   const listed = new Map((await openListingsForTickets(d.tickets.map((t) => t.ticket.id))).map((l) => [l.ticketId, l]));
   const canResell = access.isOwner && event.status === "published" && event.endsAt > new Date();
-  const canDispute = confirmed && resale?.payout?.status === "held" && resale.payout.releaseAt > new Date();
+  const reportBy = resale ? reportDeadline(resale.listing.kind, event.endsAt) : null;
+  const canDispute = confirmed && !!resale?.payout && !resale.payout.disputedAt && resale.payout.status !== "cancelled" && !!reportBy && reportBy > new Date();
 
   const qrSvgs = confirmed
     ? await Promise.all(
@@ -280,13 +282,13 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
           {resale?.payout && confirmed && (
             <Card className="space-y-3 p-5 text-sm">
               <h2 className="font-semibold">Problem with this ticket?</h2>
-              {resale.payout.status === "disputed" ? (
-                <p className="text-muted">You reported a problem. The seller&apos;s payment is on hold and our team will contact you at {booking.buyerEmail}.</p>
+              {resale.payout.disputedAt ? (
+                <p className="text-muted">You reported a problem. Our team will contact you at {booking.buyerEmail}.</p>
               ) : canDispute ? (
                 <form action={disputeResaleAction} className="space-y-2">
                   <input type="hidden" name="reference" value={booking.reference} />
                   <input type="hidden" name="access" value={access.token ?? ""} />
-                  <p className="text-muted">If the ticket didn&apos;t get you in, tell us before {formatDateTime(resale.payout.releaseAt, tz)}. The seller isn&apos;t paid while we look into it, and you&apos;re refunded if it was the seller&apos;s fault.</p>
+                  <p className="text-muted">If the ticket didn&apos;t get you in, tell us before {formatDateTime(reportBy!, tz)}. You&apos;re refunded in full if it was the seller&apos;s fault.</p>
                   <label htmlFor="reason" className="sr-only">What went wrong</label>
                   <Textarea id="reason" name="reason" required minLength={10} placeholder="e.g. The QR code was rejected at the gate" className="min-h-20" />
                   <SubmitButton variant="secondary" full>Report a problem</SubmitButton>

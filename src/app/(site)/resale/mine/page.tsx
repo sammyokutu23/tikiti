@@ -15,7 +15,9 @@ import { cancelListingAction } from "../actions";
 export const metadata = { title: "My listings" };
 
 const PAYOUT_STATUS: Record<string, string> = {
-  held: "Held until after the event",
+  held: "Being sent to your M-Pesa",
+  sending: "On its way to your M-Pesa",
+  failed: "Delayed: our team is sending it again",
   disputed: "On hold: the buyer reported a problem",
   paid: "Paid",
   cancelled: "Cancelled: the buyer was refunded",
@@ -37,7 +39,7 @@ export default async function MyListingsPage({ searchParams }: PageProps<"/resal
       <Flash sp={sp} />
       <div className="space-y-3">
         {rows.length === 0 ? (
-          <EmptyState icon={<Repeat className="size-6" />} title="You haven't listed any tickets" body="Can't make an event? List your ticket and get paid after the event." action={<ButtonLink href="/resale/sell">Sell a ticket</ButtonLink>} />
+          <EmptyState icon={<Repeat className="size-6" />} title="You haven't listed any tickets" body="Can't make an event? List your ticket and get paid on M-Pesa the moment it sells." action={<ButtonLink href="/resale/sell">Sell a ticket</ButtonLink>} />
         ) : (
           rows
             .slice()
@@ -70,7 +72,6 @@ export default async function MyListingsPage({ searchParams }: PageProps<"/resal
                   {payout && (
                     <p className="rounded-2xl bg-surface-2 p-3 text-sm">
                       <span className="font-semibold">Payout:</span> {PAYOUT_STATUS[payout.status]}
-                      {payout.status === "held" && ` (from ${formatDateTime(payout.releaseAt, event?.timezone)})`}
                       {payout.status === "paid" && payout.payoutReference && ` · M-Pesa ${payout.payoutReference}`}
                     </p>
                   )}

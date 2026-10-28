@@ -50,7 +50,7 @@ describe("resale pricing", () => {
 describe("TikoSoko ticket resale", () => {
   beforeEach(resetDb);
 
-  it("reissues the ticket to the buyer, revokes the seller's QR and holds the payout", async () => {
+  it("reissues the ticket to the buyer, revokes the seller's QR and queues the payout at once", async () => {
     const { seller, ticket, event, organizer, tt } = await sellerWithTicket(1000);
     const listing = await createPlatformListing({ ticketId: ticket.id, priceKes: 1500, payoutPhone: "254711000222" }, seller.id);
     expect(listing.status).toBe("active");
@@ -78,7 +78,7 @@ describe("TikoSoko ticket resale", () => {
     const [p] = await db.select().from(resalePayouts).where(eq(resalePayouts.listingId, listing.id));
     expect(p.status).toBe("held");
     expect(p.amountMinor).toBe(150_000);
-    expect(p.releaseAt.getTime()).toBe(event.endsAt.getTime() + 24 * 3600_000);
+    expect(p.releaseAt.getTime()).toBeLessThan(event.startsAt.getTime()); // payable now, not after the event
 
     // No double counting for the organizer: inventory, ledger and reconciliation unchanged.
     const [inv] = await db.select().from(ticketTypes).where(eq(ticketTypes.id, tt.id));
@@ -201,13 +201,13 @@ describe("outside ticket resale", () => {
     expect(booking.status).toBe("confirmed");
     expect(await db.select().from(tickets).where(eq(tickets.bookingId, booking.id))).toHaveLength(0);
     const [p] = await db.select().from(resalePayouts).where(eq(resalePayouts.bookingId, booking.id));
-    expect(p.releaseAt.getTime()).toBe(ev.endsAt.getTime() + 72 * 3600_000);
+    expect(p.releaseAt.getTime()).toBeLessThanOrEqual(Date.now());
 
     // Buyer reports it; admin refunds them; the payout is cancelled.
     await disputeResale(booking.id, "The QR code was rejected at the gate.", null);
     const [disputed] = await db.select().from(resalePayouts).where(eq(resalePayouts.id, p.id));
     expect(disputed.status).toBe("disputed");
-    await expect(markPayoutPaid(p.id, "SJK3H7QX2P", admin.id)).rejects.toThrow(/held/);
+    await expect(markPayoutPaid(p.id, "SJK3H7QX2P", admin.id)).rejects.toThrow(/unpaid/);
     await refundDisputedResale(p.id, admin.id, "Seller's ticket was invalid");
     const [after] = await db.select().from(resalePayouts).where(eq(resalePayouts.id, p.id));
     expect(after.status).toBe("cancelled");
@@ -246,7 +246,7 @@ describe("outside ticket resale", () => {
     expect(l.status).toBe("rejected");
   });
 
-  it("only pays out after the escrow window", async () => {
+  it("records a payout an admin sent by hand", async () => {
     const seller = await makeUser();
     const admin = await makeUser("admin");
     const listing = await submit(seller);
@@ -258,8 +258,6 @@ describe("outside ticket resale", () => {
     );
     const booking = await pay((await buy(listing.id)).id);
     const [p] = await db.select().from(resalePayouts).where(eq(resalePayouts.bookingId, booking.id));
-    await expect(markPayoutPaid(p.id, "SJK3H7QX2P", admin.id)).rejects.toThrow(/escrow/);
-    await db.update(resalePayouts).set({ releaseAt: new Date(Date.now() - 1000) }).where(eq(resalePayouts.id, p.id));
     await markPayoutPaid(p.id, "sjk3h7qx2p", admin.id);
     const [paid] = await db.select().from(resalePayouts).where(eq(resalePayouts.id, p.id));
     expect(paid.status).toBe("paid");

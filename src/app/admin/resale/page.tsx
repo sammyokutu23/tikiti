@@ -11,16 +11,19 @@ import { requireAdmin } from "@/server/auth/guards";
 import { CATEGORIES } from "@/server/events/queries";
 import { adminListings, linkableEvents, listingDocumentHistory, withdrawnDetails, type ListingDetails } from "@/server/resale/listings";
 import type { CheckResult } from "@/server/resale/verify";
-import { adminPayouts } from "@/server/resale/payouts";
+import { b2cConfigStatus } from "@/server/payments/providers/daraja/b2c";
+import { adminPayouts, type PayoutTab } from "@/server/resale/payouts";
 import {
   adminWithdrawResaleAction,
   approveResaleAction,
   makeResaleBannerAction,
+  markResalePayoutFailedAction,
   markResalePayoutPaidAction,
   rejectResaleAction,
   replaceResaleDetailsAction,
   replaceResaleTicketFileAction,
   rerunResaleChecksAction,
+  resendResalePayoutAction,
   resolveResaleDisputeAction,
 } from "../actions";
 
@@ -30,12 +33,12 @@ export default async function AdminResalePage({ searchParams }: PageProps<"/admi
   await requireAdmin();
   const sp = await searchParams;
   const tab = sp.tab === "active" || sp.tab === "all" || sp.tab === "payouts" ? sp.tab : "review";
-  const payoutTab = sp.p === "held" || sp.p === "disputed" || sp.p === "paid" ? sp.p : "ready";
+  const payoutTab: PayoutTab = sp.p === "sending" || sp.p === "failed" || sp.p === "disputed" || sp.p === "paid" ? sp.p : "ready";
   const back = `/admin/resale${tab === "review" ? "" : `?tab=${tab}`}${tab === "payouts" && payoutTab !== "ready" ? `&p=${payoutTab}` : ""}`;
 
   return (
     <div className="space-y-8">
-      <PageHeader title="Resale" subtitle="Review uploaded tickets, correct their details, list or reject them, settle disputes and record seller payouts." />
+      <PageHeader title="Resale" subtitle="Review uploaded tickets, correct their details, list or reject them, follow seller payouts and settle buyer reports." />
       <Flash sp={sp} />
       <Tabs
         active={tab}
@@ -43,7 +46,7 @@ export default async function AdminResalePage({ searchParams }: PageProps<"/admi
           { key: "review", label: "Uploaded tickets", href: "/admin/resale" },
           { key: "active", label: "For sale", href: "/admin/resale?tab=active" },
           { key: "all", label: "History", href: "/admin/resale?tab=all" },
-          { key: "payouts", label: "Payouts & disputes", href: "/admin/resale?tab=payouts" },
+          { key: "payouts", label: "Payouts & reports", href: "/admin/resale?tab=payouts" },
         ]}
       />
       {tab === "review" && <ReviewQueue back={back} />}
@@ -352,59 +355,105 @@ async function ListingTable({ tab, back }: { tab: "active" | "all"; back: string
   );
 }
 
-async function Payouts({ tab, back }: { tab: "ready" | "held" | "disputed" | "paid"; back: string }) {
+const PAYOUT_LABEL: Record<string, string> = {
+  held: "Waiting to send",
+  sending: "Sent, waiting for M-Pesa",
+  failed: "Failed",
+  disputed: "Paused: buyer report",
+  paid: "Paid",
+  cancelled: "Cancelled",
+};
+
+function ManualPaidForm({ payoutId, back }: { payoutId: string; back: string }) {
+  return (
+    <form action={markResalePayoutPaidAction} className="flex gap-2">
+      <input type="hidden" name="payoutId" value={payoutId} />
+      <input type="hidden" name="back" value={back} />
+      <Input name="receipt" aria-label="M-Pesa receipt" placeholder="M-Pesa receipt" required className="!py-2 font-mono text-sm" />
+      <SubmitButton size="sm" variant="secondary">Paid by hand</SubmitButton>
+    </form>
+  );
+}
+
+async function Payouts({ tab, back }: { tab: PayoutTab; back: string }) {
   const rows = await adminPayouts(tab);
+  const b2c = b2cConfigStatus();
+  const auto = b2c.state === "on";
   return (
     <Section title="Seller payouts">
       <Tabs
         active={tab}
         items={[
-          { key: "ready", label: "Ready to pay", href: "/admin/resale?tab=payouts" },
-          { key: "held", label: "In escrow", href: "/admin/resale?tab=payouts&p=held" },
-          { key: "disputed", label: "Disputed", href: "/admin/resale?tab=payouts&p=disputed" },
+          { key: "ready", label: "Waiting to send", href: "/admin/resale?tab=payouts" },
+          { key: "sending", label: "Sending", href: "/admin/resale?tab=payouts&p=sending" },
+          { key: "failed", label: "Failed", href: "/admin/resale?tab=payouts&p=failed" },
+          { key: "disputed", label: "Buyer reports", href: "/admin/resale?tab=payouts&p=disputed" },
           { key: "paid", label: "Paid / cancelled", href: "/admin/resale?tab=payouts&p=paid" },
         ]}
       />
-      {tab === "ready" && <p className="text-sm text-muted">Send each amount from the M-Pesa org portal to the number shown, then record the receipt here.</p>}
+      <p className="text-sm text-muted">
+        {b2c.state === "on"
+          ? `Sellers are paid automatically over M-Pesa B2C (${b2c.env}) the moment their ticket sells.`
+          : b2c.state === "error"
+            ? `Automatic payouts are misconfigured: ${b2c.error}. Until that's fixed, send each payout from the M-Pesa org portal and record the receipt.`
+            : "Automatic payouts are off (DARAJA_B2C_SHORTCODE isn't set). Send each payout from the M-Pesa org portal to the number shown, then record the receipt."}
+      </p>
+      {tab === "sending" && <p className="text-sm text-muted">If M-Pesa hasn&apos;t answered within an hour, check the org portal. Record the receipt if the money went out, or mark it not sent so it can go again.</p>}
+      {tab === "disputed" && <p className="text-sm text-muted">Refunding the buyer cancels a payout that hasn&apos;t gone out yet. If the seller was already paid, TikoSoko covers the refund.</p>}
       <Table>
-        <thead><tr><th>Listing</th><th>Event / buyer</th><th>Seller</th><th>Amount</th><th>Release</th><th>Status</th><th>Action</th></tr></thead>
+        <thead><tr><th>Listing</th><th>Event / buyer</th><th>Seller</th><th>Amount</th><th>Sold</th><th>Status</th><th>Action</th></tr></thead>
         <tbody>
-          {rows.map((r) => (
-            <tr key={r.payout.id}>
-              <td className="font-mono text-xs">{r.listingRef}<span className="block">{r.bookingRef}</span></td>
-              <td>{r.eventTitle}<span className="block text-xs text-muted">{r.buyerName} · {r.buyerEmail}</span></td>
-              <td>{r.sellerName}<span className="block text-xs text-muted">{formatPhone(r.payout.payoutPhone)}</span></td>
-              <td className="font-semibold tabular-nums">{formatMoney(r.payout.amountMinor)}</td>
-              <td className="whitespace-nowrap text-xs">{formatDateTime(r.payout.releaseAt)}</td>
-              <td>
-                <span className="text-sm capitalize">{r.payout.status}</span>
-                {r.payout.disputeReason && <span className="block max-w-56 text-xs text-danger">“{r.payout.disputeReason}”</span>}
-                {r.payout.payoutReference && <span className="block font-mono text-xs text-muted">{r.payout.payoutReference}</span>}
-                {r.payout.note && <span className="block text-xs text-muted">{r.payout.note}</span>}
-              </td>
-              <td className="min-w-56">
-                {r.payout.status === "held" && r.payout.releaseAt <= new Date() && (
-                  <form action={markResalePayoutPaidAction} className="flex gap-2">
-                    <input type="hidden" name="payoutId" value={r.payout.id} />
-                    <input type="hidden" name="back" value={back} />
-                    <Input name="receipt" aria-label="M-Pesa receipt" placeholder="M-Pesa receipt" required className="!py-2 font-mono text-sm" />
-                    <SubmitButton size="sm">Paid</SubmitButton>
-                  </form>
-                )}
-                {r.payout.status === "disputed" && (
-                  <form action={resolveResaleDisputeAction} className="space-y-2">
-                    <input type="hidden" name="payoutId" value={r.payout.id} />
-                    <input type="hidden" name="back" value={back} />
-                    <Input name="note" aria-label="Decision note" placeholder="Decision note" className="!py-2 text-sm" />
-                    <div className="flex gap-2">
-                      <SubmitButton size="sm" variant="danger" name="decision" value="refund">Refund buyer</SubmitButton>
-                      <SubmitButton size="sm" variant="secondary" name="decision" value="release">Pay seller</SubmitButton>
-                    </div>
-                  </form>
-                )}
-              </td>
-            </tr>
-          ))}
+          {rows.map((r) => {
+            const p = r.payout;
+            const openReport = p.disputedAt && !p.disputeResolvedAt;
+            return (
+              <tr key={p.id}>
+                <td className="font-mono text-xs">{r.listingRef}<span className="block">{r.bookingRef}</span></td>
+                <td>{r.eventTitle}<span className="block text-xs text-muted">{r.buyerName} · {r.buyerEmail}</span></td>
+                <td>{r.sellerName}<span className="block text-xs text-muted">{formatPhone(p.payoutPhone)}</span></td>
+                <td className="font-semibold tabular-nums">{formatMoney(p.amountMinor)}</td>
+                <td className="whitespace-nowrap text-xs">{formatDateTime(p.releaseAt)}</td>
+                <td>
+                  <span className="text-sm">{PAYOUT_LABEL[p.status]}</span>
+                  {p.payoutAttempts > 1 && <span className="block text-xs text-muted">{p.payoutAttempts} attempts</span>}
+                  {p.disputeReason && <span className="block max-w-56 text-xs text-danger">“{p.disputeReason}”</span>}
+                  {p.payoutReference && <span className="block font-mono text-xs text-muted">{p.payoutReference}{p.status === "paid" && !p.paidBy ? " · B2C" : ""}</span>}
+                  {p.note && <span className="block max-w-64 text-xs text-muted">{p.note}</span>}
+                </td>
+                <td className="min-w-56 space-y-2">
+                  {openReport ? (
+                    <form action={resolveResaleDisputeAction} className="space-y-2">
+                      <input type="hidden" name="payoutId" value={p.id} />
+                      <input type="hidden" name="back" value={back} />
+                      <Input name="note" aria-label="Decision note" placeholder="Decision note" className="!py-2 text-sm" />
+                      <div className="flex gap-2">
+                        <SubmitButton size="sm" variant="danger" name="decision" value="refund">Refund buyer</SubmitButton>
+                        <SubmitButton size="sm" variant="secondary" name="decision" value="release">Side with seller</SubmitButton>
+                      </div>
+                    </form>
+                  ) : (
+                    <>
+                      {auto && (p.status === "held" || p.status === "failed") && (
+                        <form action={resendResalePayoutAction}>
+                          <input type="hidden" name="payoutId" value={p.id} />
+                          <input type="hidden" name="back" value={back} />
+                          <SubmitButton size="sm">{p.status === "failed" ? "Send again" : "Send now"}</SubmitButton>
+                        </form>
+                      )}
+                      {p.status === "sending" && (
+                        <form action={markResalePayoutFailedAction}>
+                          <input type="hidden" name="payoutId" value={p.id} />
+                          <input type="hidden" name="back" value={back} />
+                          <SubmitButton size="sm" variant="ghost">Not sent (checked portal)</SubmitButton>
+                        </form>
+                      )}
+                      {(p.status === "held" || p.status === "failed" || p.status === "sending") && <ManualPaidForm payoutId={p.id} back={back} />}
+                    </>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
           {rows.length === 0 && <tr><td colSpan={7} className="text-muted">Nothing here.</td></tr>}
         </tbody>
       </Table>

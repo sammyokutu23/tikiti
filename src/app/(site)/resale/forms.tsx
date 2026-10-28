@@ -149,7 +149,7 @@ export function ExternalListingForm({ defaultPhone, canScan }: { defaultPhone: s
       <div className="space-y-1">
         <label className="flex items-start gap-3 text-sm text-fg/80">
           <input type="checkbox" name="confirm" className="mt-0.5 size-5 shrink-0 accent-teal" aria-invalid={fe.confirm ? true : undefined} />
-          <span>This ticket is mine, it hasn&apos;t been used or sold elsewhere, and I won&apos;t use or share it after it sells. I understand I&apos;m paid after the event, and not at all if the buyer can&apos;t get in.</span>
+          <span>This ticket is mine, it hasn&apos;t been used or sold elsewhere, and I won&apos;t use or share it after it sells. I understand I&apos;m paid as soon as it sells, and that I must pay it back if the buyer can&apos;t get in because of a problem with the ticket.</span>
         </label>
         {fe.confirm && <p className="text-xs text-danger">{fe.confirm}</p>}
       </div>
@@ -202,7 +202,7 @@ export function ResaleBuyForm({
       <SubmitButton full size="lg" pending={pending} pendingLabel="Reserving…">Continue to payment · {formatMoney(totalMinor)}</SubmitButton>
       <p className="flex items-center justify-center gap-1.5 text-xs text-subtle">
         {external ? <ShieldCheck className="size-3.5" aria-hidden /> : <Lock className="size-3.5" aria-hidden />}
-        Held for you for 10 minutes. The seller is only paid after the event.
+        Held for you for 10 minutes. If the ticket doesn&apos;t get you in, you&apos;re refunded.
       </p>
     </form>
   );

@@ -24,7 +24,7 @@ export default async function SellTikoSokoTicketPage() {
           <h1 className="text-xl font-bold tracking-tight sm:text-2xl">Sell a ticket bought on TikoSoko</h1>
         </div>
       </div>
-      <p className="text-sm text-muted">Set your price. You get the full amount on M-Pesa after the event; buyers pay a 10% fee on top. It goes live straight away, and the buyer gets a new ticket while yours is cancelled.</p>
+      <p className="text-sm text-muted">Set your price. You get the full amount on M-Pesa the moment it sells; buyers pay a 10% fee on top. It goes live straight away, and the buyer gets a new ticket while yours is cancelled.</p>
 
       <section className="space-y-4">
         <h2 className="flex items-center gap-2 text-lg font-semibold"><Ticket className="size-5 text-teal" aria-hidden /> Your TikoSoko tickets</h2>

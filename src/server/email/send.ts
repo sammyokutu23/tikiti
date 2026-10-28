@@ -33,6 +33,7 @@ import { directionsUrl, eventCoordinates } from "@/lib/location";
 import { formatPhone } from "@/lib/utils";
 import { createBookingAccessToken } from "../bookings/access";
 import { JobError } from "../jobs/queue";
+import { reportDeadline } from "../resale/policy";
 import { renderBookingPdf } from "../tickets/documents";
 import { applyStoredProviderEvents } from "./events";
 import { CRITICAL_KINDS, emailIdempotencyKey, type EmailKind } from "./queue";
@@ -238,21 +239,21 @@ async function render(d: EmailDelivery, secret: string | undefined): Promise<Ren
       return { msg: paymentReviewEmail(data) };
     }
     case "resale_purchase_confirmed": {
-      const { booking, data } = await bookingContext(d.bookingId!, d.createdAt);
+      const { booking, event, data } = await bookingContext(d.bookingId!, d.createdAt);
       if (booking.status !== "confirmed") return { skip: `booking is ${booking.status}` };
       const [row] = await db
-        .select({ platform: resaleListings.externalPlatform, releaseAt: resalePayouts.releaseAt })
+        .select({ platform: resaleListings.externalPlatform })
         .from(resalePayouts)
         .innerJoin(resaleListings, eq(resaleListings.id, resalePayouts.listingId))
         .where(eq(resalePayouts.bookingId, booking.id));
       if (!row) throw new EmailSendError("Resale payout not found", "render", { retryable: false });
-      return { msg: resalePurchaseConfirmedEmail({ ...data, platform: row.platform, releaseAt: row.releaseAt }) };
+      return { msg: resalePurchaseConfirmedEmail({ ...data, platform: row.platform, reportBy: reportDeadline("external", event.endsAt) }) };
     }
     case "resale_sold": {
       const { listing, data } = await resaleSellerContext(String(meta.listingId));
       const [p] = await db.select().from(resalePayouts).where(eq(resalePayouts.listingId, listing.id));
       if (!p || p.status === "cancelled") return { skip: "sale was refunded" };
-      return { msg: resaleSoldEmail({ ...data, payoutPhone: formatPhone(p.payoutPhone), releaseAt: p.releaseAt, platform: listing.kind === "platform" }) };
+      return { msg: resaleSoldEmail({ ...data, payoutPhone: formatPhone(p.payoutPhone), platform: listing.kind === "platform" }) };
     }
     case "resale_listing_reviewed": {
       const { data } = await resaleSellerContext(String(meta.listingId));

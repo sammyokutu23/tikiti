@@ -33,7 +33,7 @@ import {
   requeueListingChecks,
 } from "@/server/resale/listings";
 import { ensureOutsideEventBanner } from "@/server/resale/banner";
-import { markPayoutPaid, refundDisputedResale, releaseDisputedPayout } from "@/server/resale/payouts";
+import { markPayoutFailed, markPayoutPaid, refundDisputedResale, releaseDisputedPayout, resendPayout } from "@/server/resale/payouts";
 
 const back = (fd: FormData, fallback: string) => {
   const b = String(fd.get("back") ?? "");
@@ -409,15 +409,31 @@ export async function markResalePayoutPaidAction(fd: FormData) {
   });
 }
 
+export async function resendResalePayoutAction(fd: FormData) {
+  const admin = await requireAdmin();
+  await run(fd, "/admin/resale?tab=payouts", async () => {
+    await resendPayout(String(fd.get("payoutId")), admin.id);
+    return "Sending the payout over M-Pesa.";
+  });
+}
+
+export async function markResalePayoutFailedAction(fd: FormData) {
+  const admin = await requireAdmin();
+  await run(fd, "/admin/resale?tab=payouts&p=sending", async () => {
+    await markPayoutFailed(String(fd.get("payoutId")), admin.id);
+    return "Marked as not sent. You can send it again.";
+  });
+}
+
 export async function resolveResaleDisputeAction(fd: FormData) {
   const admin = await requireAdmin();
   await run(fd, "/admin/resale?tab=payouts&p=disputed", async () => {
     const note = String(fd.get("note") ?? "");
     if (fd.get("decision") === "refund") {
       await refundDisputedResale(String(fd.get("payoutId")), admin.id, note);
-      return "Buyer refunded; the seller's payout was cancelled.";
+      return "Buyer refunded. A payout that hadn't gone out yet was cancelled.";
     }
     await releaseDisputedPayout(String(fd.get("payoutId")), admin.id, note);
-    return "Dispute closed in the seller's favour; the payout is back in the queue.";
+    return "Report closed in the seller's favour.";
   });
 }

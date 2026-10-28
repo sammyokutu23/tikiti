@@ -10,14 +10,14 @@ import { audit } from "../audit";
 import { issueTickets } from "../bookings/lifecycle";
 import { queueEmail } from "../email/queue";
 import { InventoryUnavailableError } from "../inventory";
-import { payoutReleaseAt } from "./policy";
+import { enqueuePayout } from "./payouts";
 
 /**
  * A buyer's payment for a resale was verified:
  *  - TikoSoko ticket: the seller's ticket is revoked and a new one (new code and QR)
  *    is issued to the buyer, so the seller's copy can no longer get anyone in.
  *  - Outside ticket: the buyer gets access to the file the seller uploaded.
- * The listing is marked sold and the seller's money is held until after the event.
+ * The listing is marked sold and the seller's payout is queued to go out on M-Pesa right away.
  * Throws InventoryUnavailableError (→ automatic refund) if the ticket can't be
  * delivered: listing withdrawn, ticket used or refunded meanwhile, event over.
  */
@@ -45,16 +45,19 @@ export async function confirmResaleBooking(tx: Tx, booking: Booking): Promise<Bo
   if (l.kind === "platform") await issueTickets(tx, updated);
 
   await tx.update(resaleListings).set({ status: "sold", soldBookingId: updated.id, soldAt: now, updatedAt: now }).where(eq(resaleListings.id, l.id));
-  const releaseAt = payoutReleaseAt(l.kind, ev.endsAt);
-  await tx.insert(resalePayouts).values({
-    listingId: l.id,
-    bookingId: updated.id,
-    sellerUserId: l.sellerUserId,
-    amountMinor: l.priceMinor,
-    currency: l.currency,
-    payoutPhone: l.payoutPhone,
-    releaseAt,
-  });
+  const [payout] = await tx
+    .insert(resalePayouts)
+    .values({
+      listingId: l.id,
+      bookingId: updated.id,
+      sellerUserId: l.sellerUserId,
+      amountMinor: l.priceMinor,
+      currency: l.currency,
+      payoutPhone: l.payoutPhone,
+      releaseAt: now,
+    })
+    .returning({ id: resalePayouts.id });
+  await enqueuePayout(tx, payout.id);
 
   await queueEmail(tx, {
     kind: l.kind === "platform" ? "booking_confirmation" : "resale_purchase_confirmed",
@@ -74,21 +77,27 @@ export async function confirmResaleBooking(tx: Tx, booking: Booking): Promise<Bo
     action: "resale.sold",
     entityType: "resale_listing",
     entityId: l.id,
-    metadata: { reference: l.reference, bookingId: updated.id, priceMinor: l.priceMinor, feeMinor: updated.feesMinor, releaseAt: releaseAt.toISOString() },
+    metadata: { reference: l.reference, bookingId: updated.id, priceMinor: l.priceMinor, feeMinor: updated.feesMinor, payoutId: payout.id },
   });
   return updated;
 }
 
-/** The resale booking was refunded: the seller's held payout is cancelled. */
+/**
+ * The resale booking was refunded: a payout that hasn't left yet is cancelled. One already
+ * paid (or on its way) stays with the seller, and the refund is TikoSoko's cost.
+ */
 export async function cancelResalePayout(tx: Tx, booking: Booking, actorUserId: string) {
   const cancelled = await tx
     .update(resalePayouts)
     .set({ status: "cancelled", note: "Buyer refunded", updatedAt: new Date() })
-    .where(and(eq(resalePayouts.bookingId, booking.id), inArray(resalePayouts.status, ["held", "disputed"])))
+    .where(and(eq(resalePayouts.bookingId, booking.id), inArray(resalePayouts.status, ["held", "failed", "disputed"])))
     .returning({ id: resalePayouts.id });
   const [paid] = cancelled.length
     ? []
-    : await tx.select({ id: resalePayouts.id }).from(resalePayouts).where(and(eq(resalePayouts.bookingId, booking.id), eq(resalePayouts.status, "paid")));
+    : await tx
+        .select({ id: resalePayouts.id })
+        .from(resalePayouts)
+        .where(and(eq(resalePayouts.bookingId, booking.id), inArray(resalePayouts.status, ["paid", "sending"])));
   await audit(tx, {
     actorUserId,
     action: paid ? "resale.refund_after_payout" : "resale.payout_cancelled",

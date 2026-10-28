@@ -324,7 +324,7 @@ ${para("Your existing tickets remain valid. If you can no longer attend, reply t
 // ─── Customer: resale marketplace ────────────────────────────────────────────
 
 /** Buyer of a ticket bought on another platform: the seller's file is on the booking page. */
-export function resalePurchaseConfirmedEmail(d: BookingEmailData & { platform: string | null; releaseAt: Date }): Rendered {
+export function resalePurchaseConfirmedEmail(d: BookingEmailData & { platform: string | null; reportBy: Date }): Rendered {
   const subject = `Your resale ticket for ${d.eventTitle} — ${d.reference}`;
   const html = layout({
     title: subject,
@@ -336,7 +336,7 @@ ${h1(`You're going to ${esc(d.eventTitle)}`)}
 ${para(`Hi ${esc(firstName(d.buyerName))}, your payment of <b>${formatMoney(d.totalMinor, d.currency)}</b> went through. This ticket was originally bought${d.platform ? ` on <b>${esc(d.platform)}</b>` : " on another platform"} and reviewed by TikoSoko before it was listed.`)}
 ${whenWhere(d)}
 <p style="margin:0 0 20px">${button(d.ticketsUrl, "Download my ticket")}</p>
-${note(`The seller isn't paid until after the event. If the ticket doesn't work, report it from your booking page before <b>${esc(formatDateTime(d.releaseAt, d.timezone))}</b> and we'll refund you.`)}`,
+${note(`If the ticket doesn't work, report it from your booking page before <b>${esc(formatDateTime(d.reportBy, d.timezone))}</b> and we'll refund you.`)}`,
   });
   return {
     subject,
@@ -346,7 +346,7 @@ ${note(`The seller isn't paid until after the event. If the ticket doesn't work,
       `When: ${formatDateTime(d.startsAt, d.timezone)}`,
       `Where: ${d.venue}`,
       `Download the ticket: ${d.ticketsUrl}`,
-      `If it doesn't work, report it from your booking page before ${formatDateTime(d.releaseAt, d.timezone)} for a refund.`,
+      `If it doesn't work, report it from your booking page before ${formatDateTime(d.reportBy, d.timezone)} for a refund.`,
     ]),
   };
 }
@@ -363,11 +363,11 @@ export type ResaleSellerEmailData = {
   supportEmail: string;
 };
 
-export function resaleSoldEmail(d: ResaleSellerEmailData & { payoutPhone: string; releaseAt: Date; platform: boolean }): Rendered {
+export function resaleSoldEmail(d: ResaleSellerEmailData & { payoutPhone: string; platform: boolean }): Rendered {
   const subject = `Your ticket sold — ${d.eventTitle}`;
   const html = layout({
     title: subject,
-    preheader: `${formatMoney(d.priceMinor, d.currency)} is on its way after the event.`,
+    preheader: `${formatMoney(d.priceMinor, d.currency)} is on its way to your M-Pesa.`,
     audience: "account",
     supportEmail: d.supportEmail,
     body: `${eyebrow("Ticket sold")}
@@ -376,9 +376,9 @@ ${para(`Hi ${esc(firstName(d.sellerName))}, your ${esc(d.ticketTypeName)} ticket
 ${details([
   ["You receive", `<b>${formatMoney(d.priceMinor, d.currency)}</b>`],
   ["Paid to M-Pesa", esc(d.payoutPhone)],
-  ["Paid out after", esc(formatDateTime(d.releaseAt, d.timezone))],
+  ["When", "Now: watch for the M-Pesa message"],
 ])}
-${d.platform ? note("Your old ticket and its QR code no longer work. The buyer has a new one, so please don't try to use or share your copy.") : note("Please don't use or share your copy of the ticket. If the buyer reports it didn't work, your payout is paused while we look into it.")}
+${d.platform ? note("Your old ticket and its QR code no longer work. The buyer has a new one, so please don't try to use or share your copy.") : note("Please don't use or share your copy of the ticket. If the buyer reports it didn't work, we'll contact you and you may have to pay the money back.")}
 <p style="margin:0 0 20px">${button(d.listingsUrl, "View my listings")}</p>`,
   });
   return {
@@ -386,7 +386,7 @@ ${d.platform ? note("Your old ticket and its QR code no longer work. The buyer h
     html,
     text: textBlock([
       `Your ${d.ticketTypeName} ticket for ${d.eventTitle} (${d.reference}) sold.`,
-      `You receive ${formatMoney(d.priceMinor, d.currency)} on M-Pesa ${d.payoutPhone} after ${formatDateTime(d.releaseAt, d.timezone)}.`,
+      `We're sending ${formatMoney(d.priceMinor, d.currency)} to your M-Pesa ${d.payoutPhone} now.`,
       d.platform ? "Your old ticket no longer works; the buyer has a new one." : "Please don't use or share your copy of the ticket.",
       d.listingsUrl,
     ]),

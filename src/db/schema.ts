@@ -173,11 +173,13 @@ export const resaleListingKind = pgEnum("resale_listing_kind", ["platform", "ext
  */
 export const resaleListingStatus = pgEnum("resale_listing_status", ["pending_review", "active", "sold", "cancelled", "rejected", "closed"]);
 /**
- * Seller payout (escrow): held until release_at (after the event), then an admin
- * sends it by M-Pesa and records the receipt. A buyer dispute pauses it; a
- * refund to the buyer cancels it.
+ * Seller payout, sent as soon as the ticket sells:
+ *   held ──M-Pesa B2C request accepted──▶ sending ──result──▶ paid | failed
+ *   failed ──admin sends again──▶ held      held | failed | sending ──admin records a manual receipt──▶ paid
+ * Without B2C configured, held payouts wait for an admin to send them from the org portal.
+ * A buyer report before the money leaves pauses it (disputed); a refund to the buyer cancels an unsent one.
  */
-export const resalePayoutStatus = pgEnum("resale_payout_status", ["held", "disputed", "paid", "cancelled"]);
+export const resalePayoutStatus = pgEnum("resale_payout_status", ["held", "sending", "failed", "disputed", "paid", "cancelled"]);
 
 // ─── Identity ───────────────────────────────────────────────────────────────
 
@@ -934,14 +936,23 @@ export const resalePayouts = pgTable(
     currency: text("currency").notNull().default("KES"),
     payoutPhone: text("payout_phone").notNull(),
     status: resalePayoutStatus("status").notNull().default("held"),
-    /** Earliest moment an admin may pay it out (after the event, plus a window for buyer reports). */
+    /** When the payout became payable (the moment the ticket sold). */
     releaseAt: ts("release_at").notNull(),
     disputeReason: text("dispute_reason"),
     disputedAt: ts("disputed_at"),
+    /** An admin decided the buyer's report (refunded them or sided with the seller). */
+    disputeResolvedAt: ts("dispute_resolved_at"),
     paidAt: ts("paid_at"),
+    /** Admin who recorded a manual payout; null when M-Pesa B2C confirmed it. */
     paidBy: uuid("paid_by").references(() => users.id),
-    /** M-Pesa receipt of the payout, recorded by the admin who sent it. */
+    /** M-Pesa receipt of the payout (B2C TransactionID, or entered by an admin). */
     payoutReference: text("payout_reference"),
+    /** M-Pesa B2C requests sent for this payout. */
+    payoutAttempts: integer("payout_attempts").notNull().default(0),
+    payoutRequestedAt: ts("payout_requested_at"),
+    /** OriginatorConversationID we sent with the latest B2C request, and the ConversationID M-Pesa returned. */
+    b2cOriginatorId: text("b2c_originator_id"),
+    b2cConversationId: text("b2c_conversation_id"),
     note: text("note"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -949,6 +960,8 @@ export const resalePayouts = pgTable(
   (t) => [
     index("resale_payouts_status_idx").on(t.status, t.releaseAt),
     index("resale_payouts_seller_idx").on(t.sellerUserId),
+    uniqueIndex("resale_payouts_b2c_originator_uq").on(t.b2cOriginatorId),
+    index("resale_payouts_b2c_conversation_idx").on(t.b2cConversationId),
     check("resale_payouts_amount", sql`${t.amountMinor} > 0`),
   ],
 );
