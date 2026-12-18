@@ -7,7 +7,7 @@ import { calculateCommission } from "@/lib/money";
 import { isUniqueViolation, UserError } from "@/lib/errors";
 import { normalizeKenyanPhone } from "@/lib/utils";
 import { holdInventory } from "../inventory";
-import { getCommissionBps, RESERVATION_MINUTES } from "../settings";
+import { getCommissionBps, reservationMinutes } from "../settings";
 import { confirmBooking, expireStaleBookings } from "./lifecycle";
 
 export const MAX_TICKETS_PER_BOOKING = 20;
@@ -113,7 +113,7 @@ export async function createCheckout(input: CheckoutInput, userId: string | null
           totalMinor: subtotal,
           commissionBps,
           commissionMinor: calculateCommission(subtotal, commissionBps),
-          expiresAt: new Date(now.getTime() + RESERVATION_MINUTES * 60_000),
+          expiresAt: new Date(now.getTime() + reservationMinutes() * 60_000),
           idempotencyKey: input.idempotencyKey,
         })
         .returning();

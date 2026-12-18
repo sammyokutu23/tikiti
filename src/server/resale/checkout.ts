@@ -6,7 +6,7 @@ import { newBookingReference } from "@/lib/crypto";
 import { isUniqueViolation, UserError } from "@/lib/errors";
 import { normalizeKenyanPhone } from "@/lib/utils";
 import { expireStaleBookings } from "../bookings/lifecycle";
-import { RESERVATION_MINUTES } from "../settings";
+import { reservationMinutes } from "../settings";
 import { hasLiveCheckout } from "./listings";
 import { resaleFeeMinor } from "./policy";
 
@@ -79,7 +79,7 @@ export async function createResaleCheckout(input: z.infer<typeof resaleCheckoutS
           totalMinor: l.priceMinor + fee,
           commissionBps: 0,
           commissionMinor: 0,
-          expiresAt: new Date(Date.now() + RESERVATION_MINUTES * 60_000),
+          expiresAt: new Date(Date.now() + reservationMinutes() * 60_000),
           idempotencyKey: input.idempotencyKey,
           resaleListingId: l.id,
         })

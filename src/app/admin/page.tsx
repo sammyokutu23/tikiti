@@ -32,7 +32,7 @@ export default async function AdminHome() {
   const b = bookingStats[0];
   return (
     <div className="space-y-8">
-      <PageHeader title="Platform overview" subtitle={`M-Pesa: ${env.mpesaProvider === "daraja" ? `Daraja (${process.env.DARAJA_ENV ?? "sandbox"})` : "simulated"} · Card: ${env.cardProvider} · Email transport: ${env.emailTransport}`} />
+      <PageHeader title="Platform overview" subtitle={`M-Pesa: ${env.mpesaProvider === "daraja" ? `Daraja (${process.env.DARAJA_ENV ?? "sandbox"})` : env.mpesaProvider === "paybill" ? "Paybill, verified by hand" : "simulated"} · Card: ${env.cardProvider} · Email transport: ${env.emailTransport}`} />
       <div className="space-y-2">
         {pendingOrgs > 0 && <Alert tone="warning"><Link href="/admin/organizers?status=pending" className="underline">{pendingOrgs} organizer application(s)</Link> awaiting verification.</Alert>}
         {openReports > 0 && <Alert tone="warning"><Link href="/admin/events" className="underline">{openReports} open event report(s)</Link> need review.</Alert>}

@@ -56,13 +56,13 @@ export function BuyerForm({
         {totalMinor === 0 ? "Confirm free booking" : `Continue to payment · ${formatMoney(totalMinor)}`}
       </SubmitButton>
       <p className="flex items-center justify-center gap-1.5 text-xs text-subtle">
-        <Lock className="size-3.5" aria-hidden /> No account needed. Tickets are held for 10 minutes while you pay.
+        <Lock className="size-3.5" aria-hidden /> Tickets are held for you while you pay.
       </p>
     </form>
   );
 }
 
-type MethodMode = "simulated" | "sandbox" | "live" | "unavailable";
+type MethodMode = "simulated" | "sandbox" | "live" | "manual" | "unavailable";
 
 export function PaymentForm({
   reference,

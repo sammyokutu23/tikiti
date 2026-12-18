@@ -26,7 +26,7 @@ export const env = {
   get paymentProvider() {
     return process.env.PAYMENT_PROVIDER ?? "mock";
   },
-  /** Provider for M-Pesa: "mock" (simulated) or "daraja" (Safaricom STK Push). */
+  /** Provider for M-Pesa: "mock" (simulated), "daraja" (Safaricom STK Push) or "paybill" (pay by hand, admin verifies the code). */
   get mpesaProvider() {
     return process.env.MPESA_PROVIDER || this.paymentProvider;
   },
@@ -35,6 +35,8 @@ export const env = {
    * when live M-Pesa is configured — simulated cards must never sit beside real payments.
    */
   get cardProvider() {
+    // Real money through the Paybill: a simulated card would hand out free tickets.
+    if (this.mpesaProvider === "paybill") return "disabled";
     if (process.env.CARD_PROVIDER) return process.env.CARD_PROVIDER;
     if (this.mpesaProvider === "daraja" && process.env.DARAJA_ENV === "production") return "disabled";
     return this.paymentProvider === "daraja" ? "mock" : this.paymentProvider;

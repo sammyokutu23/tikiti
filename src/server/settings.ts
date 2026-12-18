@@ -1,3 +1,4 @@
+import { env } from "@/lib/env";
 import { eq } from "drizzle-orm";
 import { db, type Tx } from "@/db";
 import { platformSettings } from "@/db/schema";
@@ -7,6 +8,8 @@ export const DEFAULT_COMMISSION_BPS = 500;
 export const MAX_COMMISSION_BPS = 3000;
 /** How long checkout holds inventory before releasing it. */
 export const RESERVATION_MINUTES = 10;
+/** Paying a Paybill by hand takes longer than answering a prompt. */
+export const reservationMinutes = () => (env.mpesaProvider === "paybill" ? 30 : RESERVATION_MINUTES);
 
 export async function getCommissionBps(tx: Tx = db): Promise<number> {
   const [row] = await tx.select().from(platformSettings).where(eq(platformSettings.key, "commission_bps"));

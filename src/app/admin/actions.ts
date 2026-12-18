@@ -16,6 +16,7 @@ import { retryJob } from "@/server/jobs/queue";
 import { processDueJobs } from "@/server/jobs/queue";
 import { setEventHidden, setOrganizerVerification } from "@/server/organizers/service";
 import { checkMpesaPaymentStatus, resolveMpesaPayment } from "@/server/payments/mpesa";
+import { approvePaybillPayment, rejectPaybillPayment } from "@/server/payments/paybill";
 import { completeRefund } from "@/server/payments/service";
 import { MAX_COMMISSION_BPS, setCommissionBps, getCommissionBps } from "@/server/settings";
 import { bannerLimitsSchema, setBannerLimits } from "@/server/banners/service";
@@ -240,6 +241,30 @@ export async function mpesaResolveAction(fd: FormData) {
     });
     await processDueJobs(5);
     return `Payment resolved: ${outcome.replace(/_/g, " ")}.`;
+  });
+}
+
+// ─── Manual Paybill payments ─────────────────────────────────────────────────
+
+export async function paybillApproveAction(fd: FormData) {
+  const admin = await requireAdmin();
+  await run(fd, "/admin/paybill", async () => {
+    if (fd.get("checked") !== "on") throw new UserError("Confirm that you found the code and the full amount on the statement.");
+    const outcome = await approvePaybillPayment(String(fd.get("paymentId")), admin.id);
+    await processDueJobs(5);
+    if (outcome === "booking_confirmed" || outcome === "late_payment_confirmed") return "Payment approved. Tickets issued.";
+    if (outcome.endsWith("refunded")) return "Payment recorded, but the tickets couldn't be issued. Send the refund and record it under Operations.";
+    throw new UserError(`Not approved: ${outcome.replace(/_/g, " ")}.`);
+  });
+}
+
+export async function paybillRejectAction(fd: FormData) {
+  const admin = await requireAdmin();
+  await run(fd, "/admin/paybill", async () => {
+    const outcome = await rejectPaybillPayment(String(fd.get("paymentId")), admin.id, String(fd.get("note") ?? ""));
+    if (outcome !== "payment_failed") throw new UserError(`Not rejected: ${outcome.replace(/_/g, " ")}.`);
+    await processDueJobs(5);
+    return "Code rejected. The customer can send another one.";
   });
 }
 

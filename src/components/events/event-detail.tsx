@@ -182,7 +182,7 @@ export function EventDetailView({
                 }))}
               />
             )}
-            <p className="hidden text-xs text-subtle lg:block">Secure checkout · Instant QR tickets by email · M-Pesa &amp; card (simulated in this prototype)</p>
+            <p className="hidden text-xs text-subtle lg:block">Secure checkout · QR tickets by email · Pay with M-Pesa</p>
           </div>
           {resale}
         </aside>

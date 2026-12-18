@@ -39,6 +39,7 @@ export async function planOfferForBooking(booking: Booking, event: Event, now = 
   if (!event.installmentsEnabled) return { available: false, reason: "The organizer hasn't enabled payment plans for this event." };
   if (booking.status !== "pending" || booking.totalMinor === 0) return { available: false, reason: "This order can't use a payment plan." };
   if (checkoutPaymentModes().mpesa === "unavailable") return { available: false, reason: "Payment plans need M-Pesa, which is unavailable right now." };
+  if (checkoutPaymentModes().mpesa === "manual") return { available: false, reason: "Payment plans aren't available while payments are checked by hand." };
   const policy = await getPlanPolicy();
   const { options, reason } = planOptions({ totalMinor: booking.totalMinor, eventStartsAt: event.startsAt, policy, now });
   if (!options.length) return { available: false, reason: reason! };

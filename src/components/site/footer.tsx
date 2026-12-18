@@ -1,7 +1,10 @@
 import Link from "next/link";
+import { checkoutPaymentModes } from "@/server/payments/options";
 import { Logo } from "./logo";
 
 export function SiteFooter() {
+  const { mpesa } = checkoutPaymentModes();
+  const realMoney = mpesa === "manual" || mpesa === "live";
   return (
     <footer className="mt-24 border-t border-line pb-28 md:pb-10">
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:grid-cols-4 sm:px-6">
@@ -10,7 +13,7 @@ export function SiteFooter() {
           <p className="max-w-sm text-sm text-muted">
             Discover concerts, festivals, conferences and more across Kenya. Secure tickets with unique QR codes, delivered to your inbox.
           </p>
-          <p className="text-xs text-subtle">Prototype — payments are simulated. No real money is charged.</p>
+          {!realMoney && <p className="text-xs text-subtle">Prototype — payments are simulated. No real money is charged.</p>}
         </div>
         <div className="space-y-2 text-sm">
           <p className="font-semibold">Attend</p>

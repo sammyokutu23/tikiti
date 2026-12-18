@@ -1,5 +1,6 @@
 import { DashShell } from "@/components/dash/shell";
 import { Badge } from "@/components/ui";
+import { countOpenPaybillClaims } from "@/server/payments/paybill";
 import { requireAdmin } from "@/server/auth/guards";
 
 // Staff pages are per-user and read the database; never try to prerender them at build time.
@@ -7,12 +8,14 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   await requireAdmin();
+  const toVerify = await countOpenPaybillClaims();
   return (
     <DashShell
       title="TikoSoko Admin"
       badge={<Badge tone="info">Staff</Badge>}
       items={[
         { href: "/admin", label: "Overview", exact: true },
+        { href: "/admin/paybill", label: toVerify ? `Payments to verify (${toVerify})` : "Payments to verify" },
         { href: "/admin/organizers", label: "Organizers" },
         { href: "/admin/events", label: "Events & reports" },
         { href: "/admin/bookings", label: "Bookings" },

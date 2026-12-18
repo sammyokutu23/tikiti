@@ -226,8 +226,10 @@ async function render(d: EmailDelivery, secret: string | undefined): Promise<Ren
       const { booking, event, token, data } = await bookingContext(d.bookingId!, d.createdAt);
       if (booking.status === "confirmed" || booking.status === "refunded") return { skip: `booking is ${booking.status}` };
       const holdOpen = booking.status === "pending" && booking.expiresAt > new Date() && event.status === "published";
-      const retryUrl = holdOpen ? `${env.appUrl}/checkout/${booking.reference}?access=${token}` : data.eventUrl!;
-      return { msg: paymentFailedEmail({ ...data, reason: String(meta.reason ?? "the payment was not completed"), retryUrl, holdOpen }) };
+      const [paid] = meta.paymentId ? await db.select({ provider: paymentTransactions.provider }).from(paymentTransactions).where(eq(paymentTransactions.id, String(meta.paymentId))) : [];
+      const manualCode = paid?.provider === "paybill";
+      const retryUrl = holdOpen || manualCode ? `${env.appUrl}/checkout/${booking.reference}?access=${token}` : data.eventUrl!;
+      return { msg: paymentFailedEmail({ ...data, reason: String(meta.reason ?? "the payment was not completed"), retryUrl, holdOpen, manualCode }) };
     }
     case "payment_review": {
       const { booking, data } = await bookingContext(d.bookingId!, d.createdAt);

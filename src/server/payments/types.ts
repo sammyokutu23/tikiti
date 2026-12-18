@@ -6,6 +6,7 @@
  *  - "mock"   simulated hosted checkout + HMAC-signed webhooks (no money moves).
  *  - "daraja" Safaricom M-Pesa Express (STK Push). Its initiation, unsigned
  *             callbacks and status-query reconciliation live in ../mpesa.ts.
+ *  - "paybill" Pay a Paybill by hand, submit the M-Pesa code, an admin verifies it (../paybill.ts).
  * Each method ("mpesa", "card") is routed to its own provider (see registry).
  */
 export type PaymentMethodKind = "mpesa" | "card";

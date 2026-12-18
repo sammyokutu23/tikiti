@@ -220,7 +220,8 @@ ${para("If you don't see it within a few days, reply to this email and we'll hel
 
 // ─── Customer: payments ──────────────────────────────────────────────────────
 
-export function paymentFailedEmail(d: BookingEmailData & { reason: string; retryUrl: string; holdOpen: boolean }): Rendered {
+export function paymentFailedEmail(d: BookingEmailData & { reason: string; retryUrl: string; holdOpen: boolean; manualCode?: boolean }): Rendered {
+  if (d.manualCode) return paybillRejectedEmail(d);
   const subject = `Payment not completed — ${d.eventTitle}`;
   const html = layout({
     title: subject,
@@ -238,6 +239,27 @@ ${para("Never share your M-Pesa PIN. TikoSoko will never ask for it — you only
     subject,
     html,
     text: `Your payment for booking ${d.reference} (${d.eventTitle}) didn't go through: ${d.reason}. No money was taken for this attempt.\n${d.holdOpen ? "Try again" : "Book again"}: ${d.retryUrl}\n\nNever share your M-Pesa PIN.`,
+  };
+}
+
+/** An admin couldn't match the M-Pesa code. Money may have moved, so never say it didn't. */
+function paybillRejectedEmail(d: BookingEmailData & { reason: string; retryUrl: string }): Rendered {
+  const subject = `We couldn't confirm your payment — ${d.eventTitle}`;
+  const html = layout({
+    title: subject,
+    preheader: "Please check your M-Pesa code.",
+    audience: "customer",
+    supportEmail: d.supportEmail,
+    body: `${eyebrow("Payment not confirmed")}
+${h1("Please check your M-Pesa code")}
+${para(`Hi ${esc(firstName(d.buyerName))}, we couldn't confirm the payment for booking <b>${esc(d.reference)}</b> (${esc(d.eventTitle)}): ${esc(d.reason)}`)}
+${note("<b>Already paid? Please don't pay again.</b> Send us the code from your M-Pesa message once more, or reply to this email and we'll help.")}
+<p style="margin:0 0 20px">${button(d.retryUrl, "Send my code again")}</p>`,
+  });
+  return {
+    subject,
+    html,
+    text: `We couldn't confirm the payment for booking ${d.reference} (${d.eventTitle}): ${d.reason}\nAlready paid? Please don't pay again. Send your M-Pesa code once more: ${d.retryUrl}\nSupport: ${d.supportEmail}`,
   };
 }
 

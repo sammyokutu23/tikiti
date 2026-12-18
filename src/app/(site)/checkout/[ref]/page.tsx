@@ -1,9 +1,10 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
 import { Clock, ShieldAlert } from "lucide-react";
 import { db } from "@/db";
 import { bookingItems, events, paymentTransactions, resaleListings } from "@/db/schema";
 import { Countdown, PaymentForm } from "@/app/(site)/checkout/forms";
+import { PaybillForm } from "@/app/(site)/checkout/paybill-form";
 import { cancelCheckoutAction } from "@/app/(site)/checkout/actions";
 import { OrderSummary } from "@/components/events/order-summary";
 import { Alert, ButtonLink, Card, EmptyState } from "@/components/ui";
@@ -13,6 +14,8 @@ import { formatPhone } from "@/lib/utils";
 import { authorizeBooking } from "@/server/bookings/authorize";
 import { expireStaleBookings } from "@/server/bookings/lifecycle";
 import { checkoutPaymentModes } from "@/server/payments/options";
+import { openPaybillClaim } from "@/server/payments/paybill";
+import { paybillConfigStatus } from "@/server/payments/providers/paybill";
 import { formatDateTime } from "@/lib/dates";
 import { loadPlan, planOfferForBooking } from "@/server/plans/service";
 import { PaymentChoice, PlanCheckoutForm } from "@/app/(site)/bookings/plan-forms";
@@ -43,6 +46,21 @@ export default async function PaymentPage({ params, searchParams }: PageProps<"/
     .from(paymentTransactions)
     .where(and(eq(paymentTransactions.bookingId, booking.id), eq(paymentTransactions.provider, "daraja"), inArray(paymentTransactions.status, ["created", "pending"])));
   const statusHref = `/checkout/${ref}/status${token ? `?access=${token}` : ""}`;
+  if (await openPaybillClaim(booking.id)) redirect(statusHref);
+  const modes = checkoutPaymentModes();
+  const paybill = modes.mpesa === "manual" ? paybillConfigStatus() : null;
+  const [rejected] = paybill
+    ? await db
+        .select({ reason: paymentTransactions.failureReason })
+        .from(paymentTransactions)
+        .where(and(eq(paymentTransactions.bookingId, booking.id), eq(paymentTransactions.provider, "paybill"), eq(paymentTransactions.status, "failed")))
+        .orderBy(desc(paymentTransactions.createdAt))
+        .limit(1)
+    : [];
+  const paybillForm = (lapsed: boolean) =>
+    paybill?.ok ? (
+      <PaybillForm reference={booking.reference} access={token} totalMinor={booking.totalMinor} paybill={paybill.config} rejectedReason={rejected?.reason} lapsed={lapsed} />
+    ) : null;
   // A plan whose deposit request was already sent is managed from the booking page.
   const existingPlan = await loadPlan(booking.id);
   if (existingPlan && existingPlan.plan.status !== "awaiting_deposit") redirect(`/bookings/${ref}${token ? `?access=${token}` : ""}`);
@@ -72,8 +90,11 @@ export default async function PaymentPage({ params, searchParams }: PageProps<"/
     return (
       <div className="mx-auto max-w-lg space-y-6 px-4 py-12">
         <Alert tone="warning" title={booking.status === "expired" ? "Your reservation expired" : "This order was cancelled"}>
-          The tickets have been released. If you were charged, you&apos;ll be refunded automatically or your booking will be confirmed if tickets are still available.
+          {paybill?.ok
+            ? "The tickets have been released, so please don't pay for this order now. If you already paid, send us your M-Pesa code below. We'll confirm your booking if tickets are left, or refund you."
+            : "The tickets have been released. If you were charged, you'll be refunded automatically or your booking will be confirmed if tickets are still available."}
         </Alert>
+        {paybillForm(true)}
         {summary}
         <ButtonLink href={resale ? "/resale" : `/events/${event.slug}`} full>{resale ? "Back to resale tickets" : "Start a new order"}</ButtonLink>
       </div>
@@ -91,7 +112,7 @@ export default async function PaymentPage({ params, searchParams }: PageProps<"/
           <Card className="flex items-center gap-3 p-4">
             <Clock className="size-5 text-muted" aria-hidden />
             <p className="text-sm">
-              Tickets reserved for <strong><Countdown expiresAt={booking.expiresAt.toISOString()} /></strong>. Complete payment before the timer runs out.
+              Tickets reserved for <strong><Countdown expiresAt={booking.expiresAt.toISOString()} /></strong>. {paybill ? "Pay and send your M-Pesa code before the timer runs out." : "Complete payment before the timer runs out."}
             </p>
           </Card>
           {inFlight && (
@@ -100,7 +121,7 @@ export default async function PaymentPage({ params, searchParams }: PageProps<"/
             </Alert>
           )}
           {(() => {
-            const full = (
+            const full = paybillForm(false) ?? (
               <PaymentForm
                 reference={booking.reference}
                 access={token}
@@ -108,10 +129,10 @@ export default async function PaymentPage({ params, searchParams }: PageProps<"/
                 phone={formatPhone(booking.buyerPhone)}
                 totalMinor={booking.totalMinor}
                 failed={booking.paymentStatus === "failed"}
-                modes={checkoutPaymentModes()}
+                modes={modes}
               />
             );
-            if (!offer || booking.totalMinor === 0) return full;
+            if (!offer || booking.totalMinor === 0 || paybill) return full;
             if (!offer.available) {
               // Always show the option so buyers know it exists, with the reason it isn't available here.
               return (

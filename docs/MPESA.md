@@ -233,3 +233,21 @@ covers:
 
 These tests do **not** contact Safaricom. A real sandbox run needs the credentials and the public
 callback URL described above.
+
+## Manual Paybill mode (until Daraja is approved)
+
+Set `MPESA_PROVIDER=paybill`, `PAYBILL_NUMBER`, `PAYBILL_ACCOUNT_NUMBER` and optionally
+`PAYBILL_NAME` (the name M-Pesa shows before the PIN). Any Paybill works, including a bank's.
+
+1. Checkout shows the Paybill, account number and exact amount, and holds the tickets for 30 minutes.
+2. The customer pays from their phone and submits the M-Pesa code (or pastes the whole message). The
+   tickets are then held for 24 hours.
+3. An admin opens `/admin/paybill`, finds the code **and the full amount** on the statement, and
+   approves or rejects. Approval uses the same once-only confirmation path as Daraja.
+
+- A code can only be used for one booking. Rejecting it frees it and gives the customer 2 hours to retry.
+- A code can still be submitted after the reservation lapsed. Approving it then issues tickets if any
+  are left, or records a manual refund under `/admin/operations`.
+- Cards and payment plans are off in this mode, and refunds are sent by hand.
+- To switch to automatic payments later, set `MPESA_PROVIDER=daraja`. Decide open codes first or
+  after; `/admin/paybill` keeps working.

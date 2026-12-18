@@ -20,7 +20,10 @@ export function StatusPoller({ reference, access, initial }: { reference: string
   const q = access ? `?access=${encodeURIComponent(access)}` : "";
 
   const latest = s.latestPayment;
-  const terminal = s.status !== "pending" || (latest ? FAILED.has(latest.status) : s.paymentStatus === "failed");
+  // Manual Paybill payment: an admin is checking the submitted code (even if the hold has lapsed).
+  const manual = latest?.provider === "paybill" && !["confirmed", "refunded", "failed"].includes(s.status);
+  const checking = manual && (latest?.status === "pending" || latest?.status === "reconciliation_required");
+  const terminal = checking ? false : s.status !== "pending" || (latest ? FAILED.has(latest.status) : s.paymentStatus === "failed");
   const needsReview = latest?.status === "reconciliation_required";
   const sentAt = latest?.sentAt ?? null;
 
@@ -39,12 +42,12 @@ export function StatusPoller({ reference, access, initial }: { reference: string
     };
     tick();
     // Polls our own server only (never Daraja); slows down once the prompt has likely timed out.
-    const t = setInterval(tick, needsReview ? 15_000 : 3000);
+    const t = setInterval(tick, needsReview || checking ? 15_000 : 3000);
     return () => {
       stop = true;
       clearInterval(t);
     };
-  }, [reference, q, terminal, needsReview, sentAt]);
+  }, [reference, q, terminal, needsReview, checking, sentAt]);
 
   if (s.status === "confirmed") {
     return (
@@ -66,6 +69,32 @@ export function StatusPoller({ reference, access, initial }: { reference: string
             <Ticket className="size-5" aria-hidden /> View tickets &amp; QR codes
           </Link>
         </div>
+      </div>
+    );
+  }
+
+  if (manual && latest && (checking || latest.status === "failed")) {
+    return (
+      <div className="space-y-6 text-center">
+        <div className={`mx-auto flex size-20 items-center justify-center rounded-full ${checking ? "bg-fg/8 text-muted" : "bg-warning/15 text-warning"}`}>
+          {checking ? <Clock className="size-10" aria-hidden /> : <AlertTriangle className="size-10" aria-hidden />}
+        </div>
+        <div className="space-y-2" role="status" aria-live="polite">
+          <h1 className="text-2xl font-bold tracking-tight">{checking ? "We're checking your payment" : "We couldn't confirm your payment"}</h1>
+          {checking ? (
+            <p className="text-muted">We received your M-Pesa code <span className="font-mono text-fg">{latest.code}</span>. Our team is matching it to our statement, and your tickets will appear here once it&apos;s confirmed. Please don&apos;t pay again.</p>
+          ) : (
+            <p className="text-muted">{latest.failureReason} If you already paid, don&apos;t pay again. Check the code in your M-Pesa message and send it once more.</p>
+          )}
+          <p className="text-sm text-muted">Booking reference <span className="font-mono text-fg">{reference}</span></p>
+        </div>
+        {checking ? (
+          <p className="text-sm text-muted">You can close this page and find the booking later under My tickets or with your reference.</p>
+        ) : (
+          <Link href={`/checkout/${reference}${q}`} className={buttonClasses("primary", "lg", true)}>
+            <RotateCcw className="size-5" aria-hidden /> Send my code again
+          </Link>
+        )}
       </div>
     );
   }

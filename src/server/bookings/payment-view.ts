@@ -13,6 +13,8 @@ export type BookingPaymentView = {
     /** Masked, e.g. "+254 712 ••• 678". */
     phone: string | null;
     sentAt: string;
+    /** The M-Pesa code this buyer submitted (manual Paybill payments only). */
+    code: string | null;
   } | null;
   expiresAt: string;
   ticketCount: number;
@@ -35,7 +37,7 @@ export async function bookingPaymentView(booking: Booking): Promise<BookingPayme
     status: booking.status,
     paymentStatus: booking.paymentStatus,
     latestPayment: p
-      ? { status: p.status, failureReason: p.failureReason, method: p.method, provider: p.provider, phone: maskPhone(p.payerPhone), sentAt: p.createdAt.toISOString() }
+      ? { status: p.status, failureReason: p.failureReason, method: p.method, provider: p.provider, phone: maskPhone(p.payerPhone), sentAt: p.createdAt.toISOString(), code: p.provider === "paybill" ? (p.providerReference?.split("#")[0] ?? null) : null }
       : null,
     expiresAt: booking.expiresAt.toISOString(),
     ticketCount: booking.status === "confirmed" ? await db.$count(tickets, eq(tickets.bookingId, booking.id)) : 0,

@@ -13,6 +13,7 @@ import { getCurrentUser } from "@/server/auth/session";
 import { authorizeBooking, rememberBookingAccess } from "@/server/bookings/authorize";
 import { checkoutSchema, createCheckout } from "@/server/bookings/checkout";
 import { cancelPendingBooking, lockBooking } from "@/server/bookings/lifecycle";
+import { openPaybillClaim, submitPaybillCode } from "@/server/payments/paybill";
 import { startPayment } from "@/server/payments/service";
 
 export async function createCheckoutAction(_: FormState, fd: FormData): Promise<FormState> {
@@ -88,10 +89,29 @@ export async function startPaymentAction(_: FormState, fd: FormData): Promise<Fo
   redirect(url);
 }
 
+/** Manual Paybill payment: the customer sends the M-Pesa code for an admin to verify. */
+export async function submitPaybillCodeAction(_: FormState, fd: FormData): Promise<FormState> {
+  const ref = String(fd.get("reference") ?? "");
+  const token = String(fd.get("access") ?? "") || null;
+  const access = await authorizeBooking(ref, token);
+  if (!access) return { error: "You don't have access to this booking." };
+  const values = formValues(fd, ["mpesaCode"]);
+  const ip = await clientIp();
+  if (!rateLimit(`paybill:${ip}`, 20, 10 * 60_000).ok) return { error: "Too many attempts. Please wait a few minutes.", values };
+  try {
+    await submitPaybillCode(access.booking.id, String(fd.get("mpesaCode") ?? ""));
+  } catch (err) {
+    return { error: userMessage(err), values };
+  }
+  redirect(`/checkout/${ref}/status${token ? `?access=${encodeURIComponent(token)}` : ""}`);
+}
+
 export async function cancelCheckoutAction(fd: FormData) {
   const ref = String(fd.get("reference") ?? "");
   const access = await authorizeBooking(ref, String(fd.get("access") ?? "") || null);
   if (!access) redirect("/");
+  // A submitted M-Pesa code means money may have moved: an admin decides first.
+  if (await openPaybillClaim(access.booking.id)) redirect(`/checkout/${ref}/status${access.token ? `?access=${access.token}` : ""}`);
   const slug = await db.transaction(async (tx) => {
     const b = await lockBooking(tx, access.booking.id);
     if (b && b.status === "pending") await cancelPendingBooking(tx, b, "customer_cancelled");
