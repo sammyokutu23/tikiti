@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 export const metadata = { title: "Privacy Policy" };
 
 /** Who runs TikoSoko and where privacy requests go. */
-const OPERATOR = "Sammy Okutu";
-const CONTACT_EMAIL = "yappiesam@gmail.com";
+const OPERATOR = "STONEBRIDGE INDUSTRIAL GROUP LIMITED";
+const CONTACT_EMAIL = "stonebridge.industrial.group@gmail.com";
 const UPDATED = "18 December 2026";
 
 function Part({ title, children }: { title: string; children: ReactNode }) {
