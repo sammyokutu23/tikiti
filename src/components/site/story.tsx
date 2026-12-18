@@ -30,7 +30,7 @@ const CHAPTERS = [
     tone: "bg-fg/8 text-fg",
     kicker: "Plans changed?",
     title: "Pass it on to another fan",
-    body: "List your ticket on TikoSoko Resale. The buyer gets a fresh or checked ticket, and you're paid on M-Pesa the moment it sells.",
+    body: "List your ticket on TikoSoko Resale. The buyer gets a fresh or checked ticket, and you're paid on M-Pesa after it sells.",
   },
 ];
 

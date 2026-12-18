@@ -15,7 +15,7 @@ import { randomToken } from "@/lib/crypto";
 import { isUniqueViolation, UserError } from "@/lib/errors";
 import { audit } from "../audit";
 import { lockBooking } from "../bookings/lifecycle";
-import { queuePaymentFailedEmail } from "../email/notify";
+import { queueAdminPaymentCodeEmails, queuePaymentFailedEmail } from "../email/notify";
 import { paybillConfigStatus } from "./providers/paybill";
 import { applyPaymentResult } from "./service";
 
@@ -94,6 +94,7 @@ export async function submitPaybillCode(bookingId: string, input: string): Promi
           .set({ paymentStatus: "pending", expiresAt: new Date(now.getTime() + REVIEW_HOLD_MS), updatedAt: now })
           .where(eq(bookings.id, booking.id));
       }
+      await queueAdminPaymentCodeEmails(tx, { paymentId: payment.id, bookingId: booking.id, eventId: booking.eventId });
       await audit(tx, { action: "payment.paybill_code_submitted", entityType: "payment", entityId: payment.id, metadata: { code, amountMinor: booking.totalMinor, bookingStatus: booking.status } });
     });
   } catch (err) {

@@ -34,6 +34,8 @@ export type EmailKind =
   | "organizer_event_attention"
   | "organizer_new_sale"
   | "organizer_event_cancelled"
+  // admins
+  | "admin_payment_code"
   // account (rendered by Clerk, delivered by us when Clerk delivery is turned off)
   | "account_email";
 
@@ -83,6 +85,7 @@ const SUBJECT_PLACEHOLDER: Record<EmailKind, string> = {
   organizer_event_attention: "Event needs attention",
   organizer_new_sale: "New booking",
   organizer_event_cancelled: "Event cancelled",
+  admin_payment_code: "Payment to verify",
   account_email: "Account email",
 };
 

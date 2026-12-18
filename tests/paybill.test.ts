@@ -2,7 +2,7 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/db";
-import { auditLogs, bookings, paymentTransactions, refunds, tickets, ticketTypes } from "@/db/schema";
+import { auditLogs, bookings, emailDeliveries, paymentTransactions, refunds, tickets, ticketTypes, users } from "@/db/schema";
 import { env } from "@/lib/env";
 import { expireStaleBookings } from "@/server/bookings/lifecycle";
 import { bookingPaymentView } from "@/server/bookings/payment-view";
@@ -201,5 +201,27 @@ describe("paid after the reservation lapsed", () => {
     expect(await issued(late.id)).toBe(0);
     const [r] = await db.select().from(refunds).where(eq(refunds.bookingId, late.id));
     expect(r).toMatchObject({ status: "manual_required", amountMinor: 100_000 });
+  });
+});
+
+describe("admin alert", () => {
+  it("emails admins who can sign in once per code, and not after the payment was reviewed", async () => {
+    const { admin, book } = await setup();
+    await makeUser("admin"); // never signed in: no alert
+    await db.update(users).set({ clerkUserId: "user_admin" }).where(eq(users.id, admin.id));
+    const alerts = () => db.select().from(emailDeliveries).where(eq(emailDeliveries.kind, "admin_payment_code"));
+
+    const first = await book();
+    await submitPaybillCode(first.id, CODE);
+    await submitPaybillCode(first.id, CODE); // double click
+    expect((await alerts()).map((a) => a.toEmail)).toEqual([admin.email]);
+    await processDueJobs();
+    expect((await alerts())[0]).toMatchObject({ status: "captured", subject: expect.stringContaining(first.reference) });
+
+    const second = await book();
+    await submitPaybillCode(second.id, CODE2);
+    await approvePaybillPayment(await claim(second.id), admin.id);
+    await processDueJobs();
+    expect((await alerts()).find((a) => a.bookingId === second.id)?.status).toBe("skipped");
   });
 });

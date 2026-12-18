@@ -4,9 +4,9 @@
  * happen later in the worker. Dedupe keys make every automatic email idempotent.
  */
 import { createHash } from "node:crypto";
-import { and, eq, gt, lte, sql } from "drizzle-orm";
+import { and, eq, gt, isNotNull, lte, sql } from "drizzle-orm";
 import { db, type Tx } from "@/db";
-import { bookings, emailDeliveries, events, organizerProfiles, paymentTransactions, type Event } from "@/db/schema";
+import { bookings, emailDeliveries, events, organizerProfiles, paymentTransactions, users, type Event } from "@/db/schema";
 import { formatDateTime } from "@/lib/dates";
 import { enqueueJob } from "../jobs/queue";
 import { queueEmail, type EmailKind } from "./queue";
@@ -46,6 +46,25 @@ export async function queuePaymentReviewEmail(tx: Tx, paymentId: string) {
     dedupeKey: `payment_review:${paymentId}`,
     metadata: { paymentId },
   });
+}
+
+/** Alerts every active admin who can sign in that an M-Pesa code is waiting. Once per claim and admin. */
+export async function queueAdminPaymentCodeEmails(tx: Tx, args: { paymentId: string; bookingId: string; eventId: string }) {
+  const admins = await tx
+    .select({ id: users.id, email: users.email })
+    .from(users)
+    .where(and(eq(users.role, "admin"), eq(users.status, "active"), isNotNull(users.clerkUserId)));
+  for (const a of admins) {
+    await queueEmail(tx, {
+      kind: "admin_payment_code",
+      toEmail: a.email,
+      userId: a.id,
+      bookingId: args.bookingId,
+      eventId: args.eventId,
+      dedupeKey: `admin_payment_code:${args.paymentId}:${a.id}`,
+      metadata: { paymentId: args.paymentId },
+    });
+  }
 }
 
 /** Asynchronous M-Pesa failure (callback / status query / admin): the buyer may have left the page. */

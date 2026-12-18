@@ -59,6 +59,13 @@ items below.
 - AI banners need `OPENAI_API_KEY` and `OPENAI_IMAGE_MODEL` (server-only), plus persistent storage
   (`STORAGE_DRIVER=supabase`). See [AI_BANNERS.md](AI_BANNERS.md).
 
+### Switching Clerk to live keys
+
+Live keys give every user a new Clerk id, so existing accounts (admins included) can't sign in until
+their old link is cleared. Order: create the production instance and its DNS records, set the live
+keys in Vercel, redeploy, then run `npx tsx scripts/clerk-unlink.ts` (counts only) and again with
+`--confirm`. Everyone is linked again by verified email at their next sign-in.
+
 ### Vercel + Supabase
 
 1. Set `DATABASE_URL` to the Supabase **transaction pooler** URL (port 6543) and run
@@ -73,6 +80,7 @@ items below.
 4. `vercel.json` also schedules a daily Vercel Cron call as a backstop. Vercel's Hobby plan only
    allows daily crons, which is why the per-minute schedule runs in Supabase. Vercel sends
    `CRON_SECRET` automatically.
+- `vercel.json` runs functions in Dublin (`dub1`), next to the Supabase database in Ireland. Change both together.
 - **Rate limiting** is in-memory per process. Move it to Redis or Postgres when running more than
   one instance.
 - **Secrets:** generate strong `SESSION_SECRET`, `QR_SIGNING_SECRET` and `ACCESS_LINK_SECRET`

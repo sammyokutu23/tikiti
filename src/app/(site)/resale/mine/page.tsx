@@ -41,7 +41,7 @@ export default async function MyListingsPage({ searchParams }: PageProps<"/resal
       <Flash sp={sp} />
       <div className="space-y-3">
         {rows.length === 0 ? (
-          <EmptyState icon={<Repeat className="size-6" />} title="You haven't listed any tickets" body="Can't make an event? List your ticket and get paid on M-Pesa the moment it sells." action={<ButtonLink href="/resale/sell">Sell a ticket</ButtonLink>} />
+          <EmptyState icon={<Repeat className="size-6" />} title="You haven't listed any tickets" body="Can't make an event? List your ticket and get paid on M-Pesa after it sells." action={<ButtonLink href="/resale/sell">Sell a ticket</ButtonLink>} />
         ) : (
           rows
             .slice()

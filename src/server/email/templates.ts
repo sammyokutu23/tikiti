@@ -283,6 +283,28 @@ ${note("<b>Please don't pay again.</b> If the money left your account, your tick
   };
 }
 
+/** Admins: a customer sent an M-Pesa code that needs checking against the account statement. */
+export function adminPaymentCodeEmail(d: { reference: string; eventTitle: string; amountMinor: number; currency: string; code: string; reviewUrl: string; supportEmail: string }): Rendered {
+  const amount = formatMoney(d.amountMinor, d.currency);
+  const subject = `Payment to verify: ${amount} (${d.reference})`;
+  const html = layout({
+    title: subject,
+    preheader: `Check M-Pesa code ${d.code} on the account statement.`,
+    audience: "account",
+    supportEmail: d.supportEmail,
+    body: `${eyebrow("Payment to verify")}
+${h1("A customer says they've paid")}
+${details([["M-Pesa code", `<b>${esc(d.code)}</b>`], ["Amount to find", `<b>${amount}</b>`], ["Booking", esc(d.reference)], ["Event", esc(d.eventTitle)]])}
+${note("Approve only if the account statement shows this code and the full amount. This email isn't proof of payment.")}
+<p style="margin:0 0 20px">${button(d.reviewUrl, "Review payment")}</p>`,
+  });
+  return {
+    subject,
+    html,
+    text: textBlock([`A customer submitted M-Pesa code ${d.code} for ${amount}.`, `Booking ${d.reference} (${d.eventTitle}).`, "Approve only if the account statement shows this code and the full amount.", d.reviewUrl]),
+  };
+}
+
 // ─── Customer: event lifecycle ───────────────────────────────────────────────
 
 export function eventReminderEmail(d: BookingEmailData): Rendered {
@@ -389,7 +411,7 @@ export function resaleSoldEmail(d: ResaleSellerEmailData & { payoutPhone: string
   const subject = `Your ticket sold — ${d.eventTitle}`;
   const html = layout({
     title: subject,
-    preheader: `${formatMoney(d.priceMinor, d.currency)} is on its way to your M-Pesa.`,
+    preheader: `${formatMoney(d.priceMinor, d.currency)} will be sent to your M-Pesa.`,
     audience: "account",
     supportEmail: d.supportEmail,
     body: `${eyebrow("Ticket sold")}
@@ -398,7 +420,7 @@ ${para(`Hi ${esc(firstName(d.sellerName))}, your ${esc(d.ticketTypeName)} ticket
 ${details([
   ["You receive", `<b>${formatMoney(d.priceMinor, d.currency)}</b>`],
   ["Paid to M-Pesa", esc(d.payoutPhone)],
-  ["When", "Now: watch for the M-Pesa message"],
+  ["Next", "Watch for the M-Pesa message"],
 ])}
 ${d.platform ? note("Your old ticket and its QR code no longer work. The buyer has a new one, so please don't try to use or share your copy.") : note("Please don't use or share your copy of the ticket. If the buyer reports it didn't work, we'll contact you and you may have to pay the money back.")}
 <p style="margin:0 0 20px">${button(d.listingsUrl, "View my listings")}</p>`,
@@ -408,7 +430,7 @@ ${d.platform ? note("Your old ticket and its QR code no longer work. The buyer h
     html,
     text: textBlock([
       `Your ${d.ticketTypeName} ticket for ${d.eventTitle} (${d.reference}) sold.`,
-      `We're sending ${formatMoney(d.priceMinor, d.currency)} to your M-Pesa ${d.payoutPhone} now.`,
+      `We'll send ${formatMoney(d.priceMinor, d.currency)} to your M-Pesa ${d.payoutPhone}. Watch for the M-Pesa message.`,
       d.platform ? "Your old ticket no longer works; the buyer has a new one." : "Please don't use or share your copy of the ticket.",
       d.listingsUrl,
     ]),

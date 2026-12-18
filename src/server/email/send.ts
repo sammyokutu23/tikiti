@@ -39,6 +39,7 @@ import { applyStoredProviderEvents } from "./events";
 import { CRITICAL_KINDS, emailIdempotencyKey, type EmailKind } from "./queue";
 import { EmailConfigError, EmailSendError, isEmailAddress, type EmailErrorCategory } from "./resend";
 import {
+  adminPaymentCodeEmail,
   bookingAccessEmail,
   bookingConfirmationEmail,
   bookingRefundedEmail,
@@ -239,6 +240,16 @@ async function render(d: EmailDelivery, secret: string | undefined): Promise<Ren
         if (p && p.status !== "reconciliation_required") return { skip: `payment is ${p.status}` };
       }
       return { msg: paymentReviewEmail(data) };
+    }
+    case "admin_payment_code": {
+      const [p] = await db
+        .select({ status: paymentTransactions.status, code: paymentTransactions.providerReference, amountMinor: paymentTransactions.amountMinor, currency: paymentTransactions.currency, reference: bookings.reference, eventTitle: events.title })
+        .from(paymentTransactions)
+        .innerJoin(bookings, eq(bookings.id, paymentTransactions.bookingId))
+        .innerJoin(events, eq(events.id, bookings.eventId))
+        .where(eq(paymentTransactions.id, String(meta.paymentId)));
+      if (!p || (p.status !== "pending" && p.status !== "reconciliation_required")) return { skip: "payment already reviewed" };
+      return { msg: adminPaymentCodeEmail({ ...p, code: p.code ?? "", reviewUrl: `${env.appUrl}/admin/paybill`, supportEmail: env.supportEmail }) };
     }
     case "resale_purchase_confirmed": {
       const { booking, event, data } = await bookingContext(d.bookingId!, d.createdAt);
