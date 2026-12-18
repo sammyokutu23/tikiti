@@ -6,6 +6,7 @@ import { Alert, Button, Field, Input, Textarea } from "@/components/ui";
 import { SubmitButton } from "@/components/ui/submit-button";
 import type { FormState } from "@/lib/forms";
 import { formatMoney } from "@/lib/money";
+import { BannerInput } from "./banner-input";
 import { createExternalListingAction, createPlatformListingAction, createResaleCheckoutAction, scanTicketAction } from "./actions";
 
 /** Mirrors server/resale/policy.ts so sellers see what buyers will pay. */
@@ -90,10 +91,18 @@ function ScanButton({ formRef }: { formRef: React.RefObject<HTMLFormElement | nu
 export function ExternalListingForm({ defaultPhone, canScan }: { defaultPhone: string; canScan: boolean }) {
   const [state, action, pending] = useActionState(createExternalListingAction, {} as FormState);
   const formRef = useRef<HTMLFormElement>(null);
+  const [tooBig, setTooBig] = useState(false);
+  // The host refuses requests over 4.5 MB before our own checks can explain why.
+  const checkSize = (e: React.FormEvent<HTMLFormElement>) => {
+    const files = [...new FormData(e.currentTarget).values()].filter((x) => x instanceof File);
+    const over = files.reduce((n, f) => n + f.size, 0) > 4_300_000;
+    setTooBig(over);
+    if (over) e.preventDefault();
+  };
   const fe = state.fieldErrors ?? {};
   const v = state.values ?? {};
   return (
-    <form ref={formRef} action={action} className="space-y-6" noValidate>
+    <form ref={formRef} action={action} onSubmit={checkSize} className="space-y-6" noValidate>
       {state.error && <Alert tone="danger" title="We couldn't submit your ticket">{state.error}</Alert>}
       <fieldset className="grid gap-4 sm:grid-cols-2">
         <legend className="mb-3 text-lg font-semibold">1. Upload your ticket</legend>
@@ -104,6 +113,10 @@ export function ExternalListingForm({ defaultPhone, canScan }: { defaultPhone: s
           <Input id="proofFile" name="proofFile" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" required />
         </Field>
         {canScan && <ScanButton formRef={formRef} />}
+        <div className="space-y-1.5 sm:col-span-2">
+          <p className="text-sm font-medium">Event banner <span className="font-normal text-muted">(optional)</span></p>
+          <BannerInput id="bannerFile" />
+        </div>
       </fieldset>
 
       <fieldset className="grid gap-4 sm:grid-cols-2">
@@ -153,6 +166,7 @@ export function ExternalListingForm({ defaultPhone, canScan }: { defaultPhone: s
         </label>
         {fe.confirm && <p className="text-xs text-danger">{fe.confirm}</p>}
       </div>
+      {tooBig && <Alert tone="danger">Your files are too large together. Use a smaller ticket or proof file (each up to 2 MB) and try again.</Alert>}
       <SubmitButton size="lg" pending={pending} pendingLabel="Uploading…">Submit for review</SubmitButton>
     </form>
   );
@@ -202,7 +216,7 @@ export function ResaleBuyForm({
       <SubmitButton full size="lg" pending={pending} pendingLabel="Reserving…">Continue to payment · {formatMoney(totalMinor)}</SubmitButton>
       <p className="flex items-center justify-center gap-1.5 text-xs text-subtle">
         {external ? <ShieldCheck className="size-3.5" aria-hidden /> : <Lock className="size-3.5" aria-hidden />}
-        Held for you for 10 minutes. If the ticket doesn&apos;t get you in, you&apos;re refunded.
+        Held for you while you pay. If the ticket doesn&apos;t get you in, you&apos;re refunded.
       </p>
     </form>
   );

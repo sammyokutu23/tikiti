@@ -135,6 +135,7 @@ async function ReviewQueue({ back }: { back: string }) {
       {await Promise.all(
         rows.map(async ({ listing: l, sellerName, sellerEmail }) => {
           const [docs, withdrawn] = await Promise.all([listingDocumentHistory(l.id), withdrawnDetails(l.id)]);
+          const banner = docs.find((d) => d.purpose === "banner" && !d.withdrawnAt);
           const start = l.externalStartsAt ?? new Date();
           const current: ListingDetails = {
             eventName: l.externalEventName,
@@ -174,7 +175,7 @@ async function ReviewQueue({ back }: { back: string }) {
                         <div className="flex flex-wrap gap-2">
                           {docs.filter((d) => !d.withdrawnAt).map((d) => (
                             <a key={d.id} href={`/api/resale/documents/${d.id}`} className="inline-flex items-center gap-1.5 rounded-full bg-fg/8 px-3 py-1.5 text-sm hover:bg-fg/14">
-                              <FileText className="size-4" aria-hidden /> {d.purpose === "ticket" ? "Ticket" : "Proof of purchase"} ({Math.ceil(d.sizeBytes / 1024)} KB)
+                              <FileText className="size-4" aria-hidden /> {d.purpose === "ticket" ? "Ticket" : d.purpose === "banner" ? "Event banner" : "Proof of purchase"} ({Math.ceil(d.sizeBytes / 1024)} KB)
                               {d.uploadedByName && <span className="text-xs text-muted">· replaced by {d.uploadedByName}</span>}
                             </a>
                           ))}
@@ -277,6 +278,18 @@ async function ReviewQueue({ back }: { back: string }) {
                             <Field label="Starts" htmlFor={`s-${l.id}`}><Input id={`s-${l.id}`} name="startsAtLocal" type="datetime-local" defaultValue={utcToZonedLocal(start)} required /></Field>
                             <Field label="Ends" htmlFor={`e-${l.id}`}><Input id={`e-${l.id}`} name="endsAtLocal" type="datetime-local" defaultValue={utcToZonedLocal(new Date(start.getTime() + 6 * 3600_000))} required /></Field>
                           </div>
+                          {banner ? (
+                            <label className="block cursor-pointer space-y-2 text-sm">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={`/api/resale/documents/${banner.id}`} alt="Banner from the seller" className="aspect-[16/7] w-full rounded-2xl object-cover" />
+                              <span className="flex items-start gap-2">
+                                <input type="checkbox" name="sellerBanner" value={banner.id} defaultChecked className="mt-0.5 size-4 shrink-0" />
+                                <span>Use the seller&apos;s banner. Untick it if it shows a QR code, ticket number or anything unsuitable; an AI banner is made instead.</span>
+                              </span>
+                            </label>
+                          ) : (
+                            <p className="text-xs text-muted">The seller didn&apos;t add a banner, so an AI one is made.</p>
+                          )}
                           <SubmitButton size="sm">List ticket</SubmitButton>
                         </form>
                         <form action={rejectResaleAction} className="space-y-3 rounded-2xl border border-line p-4">

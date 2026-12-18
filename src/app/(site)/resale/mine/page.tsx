@@ -8,9 +8,10 @@ import { env } from "@/lib/env";
 import { formatMoney } from "@/lib/money";
 import { formatPhone } from "@/lib/utils";
 import { requireUser } from "@/server/auth/guards";
-import { sellerListings } from "@/server/resale/listings";
+import { listingBannerIds, sellerListings } from "@/server/resale/listings";
 import { sellerPayouts } from "@/server/resale/payouts";
-import { cancelListingAction } from "../actions";
+import { cancelListingAction, setListingBannerAction } from "../actions";
+import { BannerInput } from "../banner-input";
 
 export const metadata = { title: "My listings" };
 
@@ -27,6 +28,7 @@ export default async function MyListingsPage({ searchParams }: PageProps<"/resal
   const user = await requireUser("/resale/mine");
   const sp = await searchParams;
   const [rows, payouts] = await Promise.all([sellerListings(user.id), sellerPayouts(user.id)]);
+  const banners = await listingBannerIds(rows.filter((r) => r.listing.status === "pending_review").map((r) => r.listing.id));
   const payoutFor = new Map(payouts.map((p) => [p.listingId, p]));
 
   return (
@@ -74,6 +76,20 @@ export default async function MyListingsPage({ searchParams }: PageProps<"/resal
                       <span className="font-semibold">Payout:</span> {PAYOUT_STATUS[payout.status]}
                       {payout.status === "paid" && payout.payoutReference && ` · M-Pesa ${payout.payoutReference}`}
                     </p>
+                  )}
+                  {listing.kind === "external" && listing.status === "pending_review" && (
+                    <details className="rounded-2xl bg-surface-2 p-3 text-sm">
+                      <summary className="cursor-pointer font-semibold">{banners.has(listing.id) ? "Change the event banner" : "Add an event banner"}</summary>
+                      <form action={setListingBannerAction} className="mt-3 space-y-3">
+                        <input type="hidden" name="listingId" value={listing.id} />
+                        {banners.has(listing.id) && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={`/api/resale/documents/${banners.get(listing.id)}`} alt="Your current banner" className="aspect-[16/7] w-full rounded-2xl object-cover" />
+                        )}
+                        <BannerInput id={`banner-${listing.id}`} required />
+                        <SubmitButton size="sm" pendingLabel="Saving…">Save banner</SubmitButton>
+                      </form>
+                    </details>
                   )}
                   {(listing.status === "active" || listing.status === "pending_review") && (
                     <div className="flex flex-wrap gap-2">

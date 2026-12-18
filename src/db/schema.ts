@@ -889,7 +889,8 @@ export const resaleListings = pgTable(
 
 /**
  * Files a seller uploads for an external listing: the ticket itself (handed to the
- * buyer after payment) and proof of purchase (admins only). Stored in the database,
+ * buyer after payment), proof of purchase (admins only) and an optional event banner
+ * (copied to the public image bucket only when an admin approves it). Stored in the database,
  * never in the public image bucket.
  */
 export const resaleDocuments = pgTable(
@@ -913,7 +914,7 @@ export const resaleDocuments = pgTable(
   },
   (t) => [
     index("resale_documents_listing_idx").on(t.listingId),
-    check("resale_documents_purpose", sql`${t.purpose} IN ('ticket', 'proof')`),
+    check("resale_documents_purpose", sql`${t.purpose} IN ('ticket', 'proof', 'banner')`),
   ],
 );
 

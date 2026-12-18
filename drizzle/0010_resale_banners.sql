@@ -1,0 +1,2 @@
+ALTER TABLE "resale_documents" DROP CONSTRAINT "resale_documents_purpose";--> statement-breakpoint
+ALTER TABLE "resale_documents" ADD CONSTRAINT "resale_documents_purpose" CHECK ("resale_documents"."purpose" IN ('ticket', 'proof', 'banner'));

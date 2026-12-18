@@ -6,15 +6,15 @@ import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { events } from "@/db/schema";
 import { withFlash } from "@/components/dash/flash";
-import { userMessage } from "@/lib/errors";
+import { UserError, userMessage } from "@/lib/errors";
 import { fieldErrors, formValues, safeNext, type FormState } from "@/lib/forms";
 import { rateLimit } from "@/lib/rate-limit";
 import { clientIp } from "@/lib/request";
 import { getCurrentUser } from "@/server/auth/session";
 import { authorizeBooking, rememberBookingAccess } from "@/server/bookings/authorize";
 import { createResaleCheckout, resaleCheckoutSchema } from "@/server/resale/checkout";
-import { readResaleUpload } from "@/server/resale/documents";
-import { cancelListing, createExternalListing, createPlatformListing, externalListingSchema, platformListingSchema } from "@/server/resale/listings";
+import { readResaleBanner, readResaleUpload } from "@/server/resale/documents";
+import { cancelListing, createExternalListing, createPlatformListing, externalListingSchema, platformListingSchema, setListingBanner } from "@/server/resale/listings";
 import { disputeResale } from "@/server/resale/payouts";
 import { scanTicket, type ScannedTicket } from "@/server/resale/scan";
 
@@ -46,11 +46,27 @@ export async function createExternalListingAction(_: FormState, fd: FormData): P
   try {
     const ticket = await readResaleUpload(fd.get("ticketFile"), "ticket file");
     const proof = await readResaleUpload(fd.get("proofFile"), "proof of purchase");
-    await createExternalListing(parsed.data, { ticket, proof }, user.id);
+    const banner = await readResaleBanner(fd.get("bannerFile"));
+    await createExternalListing(parsed.data, { ticket, proof, banner }, user.id);
   } catch (err) {
     return { error: userMessage(err), values };
   }
   redirect(withFlash("/resale/mine", "ok", "Thanks! We'll review your ticket and email you once it's live (usually within a day)."));
+}
+
+/** Seller adds or changes the banner of a ticket that is still in review. */
+export async function setListingBannerAction(fd: FormData) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/sign-in?redirect_url=/resale/mine");
+  try {
+    if (!rateLimit(`resale-banner:${user.id}`, 20, 60 * 60_000).ok) throw new UserError("Too many banners in a short time. Try again later.");
+    const banner = await readResaleBanner(fd.get("bannerFile"));
+    if (!banner) throw new UserError("Choose a banner image first.");
+    await setListingBanner(String(fd.get("listingId") ?? ""), banner, user.id);
+  } catch (err) {
+    redirect(withFlash("/resale/mine", "error", userMessage(err)));
+  }
+  redirect(withFlash("/resale/mine", "ok", "Banner saved. We'll check it with your ticket."));
 }
 
 export type ScanResult = { fields?: ScannedTicket; error?: string };

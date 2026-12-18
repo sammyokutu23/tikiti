@@ -34,7 +34,7 @@ import {
   replaceListingTicketFile,
   requeueListingChecks,
 } from "@/server/resale/listings";
-import { ensureOutsideEventBanner } from "@/server/resale/banner";
+import { ensureOutsideEventBanner, publishSellerBanner } from "@/server/resale/banner";
 import { markPayoutFailed, markPayoutPaid, refundDisputedResale, releaseDisputedPayout, resendPayout } from "@/server/resale/payouts";
 
 const back = (fd: FormData, fallback: string) => {
@@ -370,7 +370,16 @@ export async function approveResaleAction(fd: FormData) {
       endsAtLocal: fd.get("endsAtLocal"),
     });
     if (!parsed.success) throw new UserError(parsed.error.issues[0]?.message ?? "Check the event details.");
-    const { eventId } = await approveExternalListing(String(fd.get("listingId")), parsed.data, admin.id);
+    const listingId = String(fd.get("listingId"));
+    const { eventId } = await approveExternalListing(listingId, parsed.data, admin.id);
+    const bannerId = String(fd.get("sellerBanner") ?? "");
+    if (parsed.data.mode === "create" && /^[0-9a-f-]{36}$/i.test(bannerId)) {
+      try {
+        if (await publishSellerBanner(listingId, bannerId, admin)) return "Ticket listed and live on the marketplace, with the seller's banner.";
+      } catch (err) {
+        return `Ticket listed and live on the marketplace, but the seller's banner couldn't be saved: ${userMessage(err)} Use “Make banner” on the For sale tab for an AI one.`;
+      }
+    }
     // Outside events have no cover; the listing is already live, so a failed banner only needs a retry.
     try {
       const made = await ensureOutsideEventBanner(eventId, admin);

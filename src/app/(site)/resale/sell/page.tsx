@@ -15,7 +15,7 @@ export default async function SellTicketPage() {
       <PageHeader title="Sell a ticket" subtitle="Tell us about your ticket and set your price." />
       <Alert tone="info" title="How it works">
         <ol className="list-inside list-decimal space-y-1">
-          <li>Upload the ticket and your proof of purchase{scanConfig() ? ", then scan the ticket to fill in its details" : ""}. Set your price and submit it for review. Our team checks it, usually within a day.</li>
+          <li>Upload the ticket and your proof of purchase, plus a banner for the event if you have one{scanConfig() ? ", then scan the ticket to fill in its details" : ""}. Set your price and submit it for review. Our team checks it, usually within a day.</li>
           <li>Once approved, your ticket appears on the resale marketplace.</li>
           <li>When it sells, the buyer downloads your ticket file. Don&apos;t use or share it again.</li>
           <li>We send the money to your M-Pesa the moment it sells.</li>

@@ -71,6 +71,13 @@
       "when": 1793173168149,
       "tag": "0009_resale_instant_payouts",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797585346010,
+      "tag": "0010_resale_banners",
+      "breakpoints": true
     }
   ]
 }

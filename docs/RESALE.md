@@ -49,6 +49,10 @@ M-Pesa (STK + reconciliation), the status page, refunds and emails unchanged:
   OpenAI vision model reads the file and fills the form, see `src/server/resale/scan.ts`, needs
   `OPENAI_API_KEY` + `OPENAI_SCAN_MODEL`; the button is hidden without them) → check details → set
   price → submit for review. Sellers can **withdraw from listings** at `/resale/mine` while pending or live.
+- **Banner:** sellers can add an optional event banner when submitting, or at `/resale/mine` while the
+  ticket is in review. Browsers shrink it to about 300 KB, and the server re-encodes it (which drops
+  GPS metadata). It stays private until an admin lists the ticket under an outside event with "Use the
+  seller's banner" ticked. Otherwise an AI banner is made. TikoSoko events keep the organizer's cover.
 - **Admin flow** (`/admin/resale → Uploaded tickets`): each ticket has tabs *Uploaded ticket*,
   *Withdraw old details*, *Enter new details* and *List or reject*. Saving new details replaces the
   event/venue/date/type/platform/order/note (price and payout stay the seller's); the withdrawn

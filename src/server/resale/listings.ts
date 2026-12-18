@@ -150,7 +150,7 @@ export async function createPlatformListing(input: z.infer<typeof platformListin
 
 export async function createExternalListing(
   input: z.infer<typeof externalListingSchema>,
-  files: { ticket: ResaleUpload; proof: ResaleUpload },
+  files: { ticket: ResaleUpload; proof: ResaleUpload; banner?: ResaleUpload | null },
   sellerUserId: string,
 ): Promise<ResaleListing> {
   const startsAt = zonedLocalToUtc(input.startsAtLocal);
@@ -181,11 +181,40 @@ export async function createExternalListing(
     await tx.insert(resaleDocuments).values([
       { listingId: listing.id, purpose: "ticket", filename: files.ticket.filename, contentType: files.ticket.contentType, sizeBytes: files.ticket.data.length, data: files.ticket.data },
       { listingId: listing.id, purpose: "proof", filename: files.proof.filename, contentType: files.proof.contentType, sizeBytes: files.proof.data.length, data: files.proof.data },
+      ...(files.banner ? [{ listingId: listing.id, purpose: "banner", filename: files.banner.filename, contentType: files.banner.contentType, sizeBytes: files.banner.data.length, data: files.banner.data }] : []),
     ]);
     await audit(tx, { actorUserId: sellerUserId, action: "resale.submitted", entityType: "resale_listing", entityId: listing.id, metadata: { kind: "external", platform: input.platform, priceMinor: listing.priceMinor } });
     await enqueueJob(tx, "resale.verify", { listingId: listing.id });
     return listing;
   });
+}
+
+/** Seller adds or replaces the banner while the ticket waits for review (never after: an admin must see it first). */
+export async function setListingBanner(listingId: string, banner: ResaleUpload, sellerUserId: string) {
+  return db.transaction(async (tx) => {
+    const [l] = await tx.select().from(resaleListings).where(eq(resaleListings.id, listingId)).for("update");
+    if (!l || l.kind !== "external" || l.sellerUserId !== sellerUserId) throw new UserError("Listing not found.");
+    if (l.status !== "pending_review") throw new UserError("The banner can only be changed while the ticket is in review.");
+    await tx
+      .update(resaleDocuments)
+      .set({ withdrawnAt: new Date(), withdrawnBy: sellerUserId })
+      .where(and(eq(resaleDocuments.listingId, l.id), eq(resaleDocuments.purpose, "banner"), isNull(resaleDocuments.withdrawnAt)));
+    const [doc] = await tx
+      .insert(resaleDocuments)
+      .values({ listingId: l.id, purpose: "banner", filename: banner.filename, contentType: banner.contentType, sizeBytes: banner.data.length, data: banner.data })
+      .returning({ id: resaleDocuments.id });
+    await audit(tx, { actorUserId: sellerUserId, action: "resale.banner_uploaded", entityType: "resale_listing", entityId: l.id, metadata: { reference: l.reference, documentId: doc.id } });
+  });
+}
+
+/** Current banner upload per listing (for previews). */
+export async function listingBannerIds(listingIds: string[]): Promise<Map<string, string>> {
+  if (listingIds.length === 0) return new Map();
+  const rows = await db
+    .select({ id: resaleDocuments.id, listingId: resaleDocuments.listingId })
+    .from(resaleDocuments)
+    .where(and(inArray(resaleDocuments.listingId, listingIds), eq(resaleDocuments.purpose, "banner"), isNull(resaleDocuments.withdrawnAt)));
+  return new Map(rows.map((r) => [r.listingId, r.id]));
 }
 
 /** A buyer is mid-checkout (unexpired hold) on this listing. */
