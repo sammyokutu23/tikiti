@@ -47,8 +47,8 @@ export default async function PaymentPage({ params, searchParams }: PageProps<"/
     .where(and(eq(paymentTransactions.bookingId, booking.id), eq(paymentTransactions.provider, "daraja"), inArray(paymentTransactions.status, ["created", "pending"])));
   const statusHref = `/checkout/${ref}/status${token ? `?access=${token}` : ""}`;
   if (await openPaybillClaim(booking.id)) redirect(statusHref);
-  const modes = checkoutPaymentModes();
-  const paybill = modes.mpesa === "manual" ? paybillConfigStatus() : null;
+  const modes = await checkoutPaymentModes();
+  const paybill = modes.mpesa === "manual" ? await paybillConfigStatus() : null;
   const [rejected] = paybill
     ? await db
         .select({ reason: paymentTransactions.failureReason })

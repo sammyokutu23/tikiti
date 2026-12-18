@@ -2,7 +2,7 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/db";
-import { bookings, paymentTransactions, refunds, tickets, ticketTypes } from "@/db/schema";
+import { auditLogs, bookings, paymentTransactions, refunds, tickets, ticketTypes } from "@/db/schema";
 import { env } from "@/lib/env";
 import { expireStaleBookings } from "@/server/bookings/lifecycle";
 import { bookingPaymentView } from "@/server/bookings/payment-view";
@@ -10,6 +10,7 @@ import "@/server/jobs/handlers";
 import { processDueJobs } from "@/server/jobs/queue";
 import { checkoutPaymentModes } from "@/server/payments/options";
 import { adminPaybillPayments, approvePaybillPayment, countOpenPaybillClaims, extractMpesaCode, openPaybillClaim, rejectPaybillPayment, submitPaybillCode } from "@/server/payments/paybill";
+import { paybillConfigStatus, setPaybillConfig } from "@/server/payments/providers/paybill";
 import { checkout, customerEmails, makeEvent, makeOrganizer, makeUser, resetDb } from "./helpers";
 
 const CODE = "SJK3H7QX2P";
@@ -51,16 +52,45 @@ describe("M-Pesa code parsing", () => {
 });
 
 describe("configuration", () => {
-  it("turns the simulated card off, so nobody gets tickets without paying", () => {
+  it("turns the simulated card off, so nobody gets tickets without paying", async () => {
     expect(process.env.CARD_PROVIDER).toBe("mock");
     expect(env.cardProvider).toBe("disabled");
-    expect(checkoutPaymentModes()).toEqual({ mpesa: "manual", card: "unavailable" });
+    expect(await checkoutPaymentModes()).toEqual({ mpesa: "manual", card: "unavailable" });
   });
   it("is unavailable until both numbers are set", async () => {
     delete process.env.PAYBILL_ACCOUNT_NUMBER;
-    expect(checkoutPaymentModes().mpesa).toBe("unavailable");
+    expect((await checkoutPaymentModes()).mpesa).toBe("unavailable");
     const { book } = await setup();
     await expect(submitPaybillCode((await book()).id, CODE)).rejects.toThrow(/aren't available/);
+  });
+});
+
+describe("live site", () => {
+  const keys = ["VERCEL_ENV", "MPESA_PROVIDER", "DARAJA_ENV", "PAYBILL_NUMBER", "PAYBILL_ACCOUNT_NUMBER"] as const;
+  afterEach(() => keys.forEach((k) => delete process.env[k]));
+
+  it("takes Paybill payments instead of sandbox prompts or simulated payments", async () => {
+    process.env.VERCEL_ENV = "production";
+    for (const [provider, daraja] of [["daraja", "sandbox"], ["daraja", ""], ["mock", ""]]) {
+      Object.assign(process.env, { MPESA_PROVIDER: provider, DARAJA_ENV: daraja });
+      expect(env.mpesaProvider).toBe("paybill");
+      expect(await checkoutPaymentModes()).toEqual({ mpesa: "manual", card: "unavailable" });
+    }
+  });
+  it("uses the details an admin saved, without mixing them with the environment's", async () => {
+    const admin = await makeUser("admin");
+    await setPaybillConfig({ number: " 654321 ", account: "0011223344", name: "" }, admin);
+    expect(await paybillConfigStatus()).toEqual({ ok: true, config: { number: "654321", account: "0011223344", name: null } });
+    await expect(setPaybillConfig({ number: "12", account: "0011223344", name: "" }, admin)).rejects.toThrow(/5 to 7 digits/);
+    await expect(setPaybillConfig({ number: "654321", account: "", name: "" }, admin)).rejects.toThrow(/Enter the Paybill/);
+    const [log] = await db.select().from(auditLogs).where(eq(auditLogs.action, "settings.paybill_changed"));
+    expect(log).toMatchObject({ actorUserId: admin.id, metadata: { previous: { number: "123456" }, next: { number: "654321" } } });
+  });
+  it("switches to Daraja once it's in production, and leaves other environments alone", () => {
+    Object.assign(process.env, { VERCEL_ENV: "production", MPESA_PROVIDER: "daraja", DARAJA_ENV: "production" });
+    expect(env.mpesaProvider).toBe("daraja");
+    Object.assign(process.env, { VERCEL_ENV: "preview", DARAJA_ENV: "sandbox" });
+    expect(env.mpesaProvider).toBe("daraja");
   });
 });
 

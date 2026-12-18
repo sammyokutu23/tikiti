@@ -1,10 +1,9 @@
 import Link from "next/link";
-import { checkoutPaymentModes } from "@/server/payments/options";
+import { env } from "@/lib/env";
 import { Logo } from "./logo";
 
 export function SiteFooter() {
-  const { mpesa } = checkoutPaymentModes();
-  const realMoney = mpesa === "manual" || mpesa === "live";
+  const realMoney = env.mpesaProvider === "paybill" || (env.mpesaProvider === "daraja" && process.env.DARAJA_ENV === "production");
   return (
     <footer className="mt-24 border-t border-line pb-28 md:pb-10">
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:grid-cols-4 sm:px-6">

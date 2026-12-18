@@ -17,6 +17,7 @@ import { processDueJobs } from "@/server/jobs/queue";
 import { setEventHidden, setOrganizerVerification } from "@/server/organizers/service";
 import { checkMpesaPaymentStatus, resolveMpesaPayment } from "@/server/payments/mpesa";
 import { approvePaybillPayment, rejectPaybillPayment } from "@/server/payments/paybill";
+import { setPaybillConfig } from "@/server/payments/providers/paybill";
 import { completeRefund } from "@/server/payments/service";
 import { MAX_COMMISSION_BPS, setCommissionBps, getCommissionBps } from "@/server/settings";
 import { bannerLimitsSchema, setBannerLimits } from "@/server/banners/service";
@@ -255,6 +256,15 @@ export async function paybillApproveAction(fd: FormData) {
     if (outcome === "booking_confirmed" || outcome === "late_payment_confirmed") return "Payment approved. Tickets issued.";
     if (outcome.endsWith("refunded")) return "Payment recorded, but the tickets couldn't be issued. Send the refund and record it under Operations.";
     throw new UserError(`Not approved: ${outcome.replace(/_/g, " ")}.`);
+  });
+}
+
+export async function setPaybillAction(fd: FormData) {
+  const admin = await requireAdmin();
+  await run(fd, "/admin/paybill", async () => {
+    const text = (k: string) => String(fd.get(k) ?? "");
+    const c = await setPaybillConfig({ number: text("number"), account: text("account"), name: text("name") }, admin);
+    return `Saved. Customers now pay Paybill ${c.number}, account ${c.account}.`;
   });
 }
 

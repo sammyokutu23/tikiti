@@ -32,7 +32,7 @@ export const metadata = { title: "Operations" };
 
 export default async function AdminOps({ searchParams }: PageProps<"/admin/operations">) {
   const sp = await searchParams;
-  const modes = checkoutPaymentModes();
+  const modes = await checkoutPaymentModes();
   const daraja = env.mpesaProvider === "daraja" ? darajaConfigStatus() : null;
   const resend = env.emailTransport === "resend" ? resendConfigStatus() : null;
   const [jobRows, mail, hooks, attention] = await Promise.all([

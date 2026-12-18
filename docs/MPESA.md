@@ -239,6 +239,9 @@ callback URL described above.
 Set `MPESA_PROVIDER=paybill`, `PAYBILL_NUMBER`, `PAYBILL_ACCOUNT_NUMBER` and optionally
 `PAYBILL_NAME` (the name M-Pesa shows before the PIN). Any Paybill works, including a bank's.
 
+The live Vercel site uses this mode automatically while Daraja is in sandbox or payments are
+simulated. An admin enters the Paybill at `/admin/paybill`; saved details win over `PAYBILL_*`.
+
 1. Checkout shows the Paybill, account number and exact amount, and holds the tickets for 30 minutes.
 2. The customer pays from their phone and submits the M-Pesa code (or pastes the whole message). The
    tickets are then held for 24 hours.

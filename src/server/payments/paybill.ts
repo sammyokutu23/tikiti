@@ -47,7 +47,7 @@ export async function openPaybillClaim(bookingId: string) {
 
 /** Customer: "I've paid, here's my M-Pesa code." Also accepted after the hold lapsed, because the money may already have moved. */
 export async function submitPaybillCode(bookingId: string, input: string): Promise<void> {
-  if (!paybillConfigStatus().ok) throw new UserError("Paybill payments aren't available right now.");
+  if (!(await paybillConfigStatus()).ok) throw new UserError("Paybill payments aren't available right now.");
   const code = extractMpesaCode(input);
   if (!code) throw new UserError("That doesn't look like an M-Pesa code. It has 10 letters and numbers, e.g. SJK3H7QX2P.");
 

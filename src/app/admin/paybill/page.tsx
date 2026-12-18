@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Flash } from "@/components/dash/flash";
-import { Alert, Card, EmptyState, inputClasses, PageHeader, Section, StatusBadge, Table } from "@/components/ui";
+import { Alert, Card, EmptyState, Field, Input, inputClasses, PageHeader, Section, StatusBadge, Table } from "@/components/ui";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { formatDateTime } from "@/lib/dates";
 import { env } from "@/lib/env";
@@ -8,14 +8,14 @@ import { formatMoney } from "@/lib/money";
 import { formatPhone } from "@/lib/utils";
 import { adminPaybillPayments, claimedCode } from "@/server/payments/paybill";
 import { paybillConfigStatus } from "@/server/payments/providers/paybill";
-import { paybillApproveAction, paybillRejectAction } from "../actions";
+import { paybillApproveAction, paybillRejectAction, setPaybillAction } from "../actions";
 
 export const metadata = { title: "Payments to verify" };
 
 export default async function AdminPaybill({ searchParams }: PageProps<"/admin/paybill">) {
   const sp = await searchParams;
   const { open, decided } = await adminPaybillPayments();
-  const cfg = paybillConfigStatus();
+  const cfg = await paybillConfigStatus();
   return (
     <div className="space-y-8">
       <PageHeader
@@ -23,7 +23,7 @@ export default async function AdminPaybill({ searchParams }: PageProps<"/admin/p
         subtitle={cfg.ok ? `Paybill ${cfg.config.number} · Account ${cfg.config.account}${env.mpesaProvider === "paybill" ? "" : " · currently switched off"}` : "Customers pay the Paybill and send us their M-Pesa code"}
       />
       <Flash sp={sp} />
-      {env.mpesaProvider === "paybill" && !cfg.ok && <Alert tone="danger" title="Customers can't pay">{cfg.error}</Alert>}
+      {env.mpesaProvider === "paybill" && !cfg.ok && <Alert tone="danger" title="Customers can't pay yet">Add your Paybill details below.</Alert>}
       <Section title={`Waiting for you (${open.length})`}>
         {open.length === 0 ? (
           <EmptyState title="Nothing to verify" body="New M-Pesa codes from customers appear here." />
@@ -68,6 +68,19 @@ export default async function AdminPaybill({ searchParams }: PageProps<"/admin/p
             ))}
           </div>
         )}
+      </Section>
+      <Section title="Where customers pay">
+        <Card className="p-4 sm:p-5">
+          <form action={setPaybillAction} className="space-y-4">
+            <div className="grid gap-4 md:grid-cols-3">
+              <Field label="Paybill number" htmlFor="number"><Input id="number" name="number" inputMode="numeric" required autoComplete="off" defaultValue={cfg.ok ? cfg.config.number : ""} /></Field>
+              <Field label="Account number" htmlFor="account"><Input id="account" name="account" required autoComplete="off" defaultValue={cfg.ok ? cfg.config.account : ""} /></Field>
+              <Field label="Name M-Pesa shows" htmlFor="name" hint="Optional. Customers check it before entering their PIN."><Input id="name" name="name" maxLength={60} autoComplete="off" defaultValue={cfg.ok ? (cfg.config.name ?? "") : ""} /></Field>
+            </div>
+            <p className="text-sm text-muted">Every customer is told to send money here, so check each digit. Changes apply straight away.</p>
+            <SubmitButton variant="secondary" pendingLabel="Saving…">Save payment details</SubmitButton>
+          </form>
+        </Card>
       </Section>
       <Section title="Recently decided">
         <Table>

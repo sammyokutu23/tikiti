@@ -28,7 +28,11 @@ export const env = {
   },
   /** Provider for M-Pesa: "mock" (simulated), "daraja" (Safaricom STK Push) or "paybill" (pay by hand, admin verifies the code). */
   get mpesaProvider() {
-    return process.env.MPESA_PROVIDER || this.paymentProvider;
+    const provider = process.env.MPESA_PROVIDER || this.paymentProvider;
+    // Real customers must never get sandbox prompts or simulated payments: the live
+    // site takes Paybill payments until Daraja runs with DARAJA_ENV=production.
+    const testOnly = provider === "mock" || (provider === "daraja" && process.env.DARAJA_ENV !== "production");
+    return this.isLiveSite && testOnly ? "paybill" : provider;
   },
   /**
    * Provider for cards: "mock" or "disabled". Defaults to the simulator, except
@@ -61,6 +65,10 @@ export const env = {
   },
   get supportEmail() {
     return process.env.SUPPORT_EMAIL ?? "support@example.com";
+  },
+  /** The public Vercel deployment (not previews, local builds or tests). */
+  get isLiveSite() {
+    return process.env.VERCEL_ENV === "production";
   },
   get isProduction() {
     return process.env.NODE_ENV === "production";
