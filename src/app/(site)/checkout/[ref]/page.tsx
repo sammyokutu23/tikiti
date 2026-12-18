@@ -20,7 +20,7 @@ import { formatDateTime } from "@/lib/dates";
 import { loadPlan, planOfferForBooking } from "@/server/plans/service";
 import { PaymentChoice, PlanCheckoutForm } from "@/app/(site)/bookings/plan-forms";
 
-export const metadata = { title: "Payment" };
+export const metadata = { title: "Payment", robots: { index: false } };
 
 export default async function PaymentPage({ params, searchParams }: PageProps<"/checkout/[ref]">) {
   const { ref } = await params;

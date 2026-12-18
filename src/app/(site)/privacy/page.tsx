@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export const metadata = { title: "Privacy Policy" };
+export const metadata = { title: "Privacy Policy", alternates: { canonical: "/privacy" } };
 
 /** Who runs TikoSoko and where privacy requests go. */
 const OPERATOR = "STONEBRIDGE INDUSTRIAL GROUP LIMITED";

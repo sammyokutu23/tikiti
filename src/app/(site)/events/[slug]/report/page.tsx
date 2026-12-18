@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { getPublicEvent } from "@/server/events/queries";
 import { ReportForm } from "./report-form";
 
-export const metadata = { title: "Report event" };
+export const metadata = { title: "Report event", robots: { index: false } };
 
 export default async function ReportPage({ params }: PageProps<"/events/[slug]/report">) {
   const { slug } = await params;

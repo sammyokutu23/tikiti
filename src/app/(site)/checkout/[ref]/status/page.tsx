@@ -4,7 +4,7 @@ import { authorizeBooking } from "@/server/bookings/authorize";
 import { bookingPaymentView } from "@/server/bookings/payment-view";
 import { StatusPoller } from "./status-poller";
 
-export const metadata = { title: "Payment status" };
+export const metadata = { title: "Payment status", robots: { index: false } };
 
 export default async function StatusPage({ params, searchParams }: PageProps<"/checkout/[ref]/status">) {
   const { ref } = await params;

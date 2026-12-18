@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, CalendarDays, Info, MapPin, Repeat } from "lucide-react";
 import { EventImage } from "@/components/events/event-image";
@@ -12,7 +13,20 @@ import { getBuyableListing } from "@/server/resale/listings";
 import { REPORT_WINDOW_HOURS, resaleFeeMinor } from "@/server/resale/policy";
 import { ResaleBuyForm } from "../forms";
 
-export const metadata = { title: "Resale ticket" };
+export async function generateMetadata({ params }: PageProps<"/resale/[ref]">): Promise<Metadata> {
+  const { ref } = await params;
+  const row = await getBuyableListing(ref);
+  if (!row) return { title: "Resale ticket", robots: { index: false } };
+  const { listing, event } = row;
+  const title = `${event.title} ticket (${listing.ticketTypeName})`;
+  const description = `Resale ticket for ${event.title} at ${event.venueName}, ${event.city}, ${formatDateTime(event.startsAt, event.timezone)}. Buy securely on TikoSoko.`;
+  return {
+    title,
+    description,
+    alternates: { canonical: `/resale/${listing.reference}` },
+    openGraph: { title, description, siteName: "TikoSoko", images: event.coverImageUrl ? [event.coverImageUrl] : undefined },
+  };
+}
 
 export default async function ResaleListingPage({ params }: PageProps<"/resale/[ref]">) {
   const { ref } = await params;

@@ -4,7 +4,7 @@ import { ResaleListingCard } from "@/components/resale/listing-card";
 import { ButtonLink, EmptyState } from "@/components/ui";
 import { marketplaceListings } from "@/server/resale/listings";
 
-export const metadata = { title: "Resale marketplace", description: "Buy and sell event tickets safely with other fans in Kenya." };
+export const metadata = { title: "Resale marketplace", description: "Buy and sell event tickets safely with other fans in Kenya.", alternates: { canonical: "/resale" } };
 
 export default async function ResaleMarketplacePage({ searchParams }: PageProps<"/resale">) {
   const { q } = await searchParams;

@@ -8,6 +8,9 @@ import { ButtonLink, EmptyState } from "@/components/ui";
 import { buyCatalog, isTicketKind, TICKET_KINDS } from "@/server/events/buy";
 import { categoryLabel, isCategory, publicCities } from "@/server/events/queries";
 
+/** Filtered views (?q=, ?city=…) all count as the home page for search engines. */
+export const metadata = { alternates: { canonical: "/" } };
+
 const HERO_IMAGE = "https://images.unsplash.com/photo-1501386761578-eac5c94b800a?auto=format&fit=crop&w=1600&q=75";
 
 /**

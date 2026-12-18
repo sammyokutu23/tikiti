@@ -9,7 +9,7 @@ import { requireUser } from "@/server/auth/guards";
 import { MAX_TICKETS_PER_BOOKING } from "@/server/bookings/checkout";
 import { getPublicEvent } from "@/server/events/queries";
 
-export const metadata = { title: "Checkout" };
+export const metadata = { title: "Checkout", robots: { index: false } };
 
 export default async function CheckoutPage({ params, searchParams }: PageProps<"/events/[slug]/checkout">) {
   const { slug } = await params;

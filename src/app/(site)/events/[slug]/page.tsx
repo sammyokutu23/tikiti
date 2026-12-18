@@ -5,6 +5,7 @@ import { Repeat } from "lucide-react";
 import { EventDetailView } from "@/components/events/event-detail";
 import { ResaleTrustBadge } from "@/components/resale/listing-card";
 import { formatMoney } from "@/lib/money";
+import { eventJsonLd } from "@/server/events/json-ld";
 import { getPublicEvent } from "@/server/events/queries";
 import { marketplaceListings } from "@/server/resale/listings";
 import { resaleTotalMinor } from "@/server/resale/policy";
@@ -12,7 +13,15 @@ import { resaleTotalMinor } from "@/server/resale/policy";
 export async function generateMetadata({ params }: PageProps<"/events/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const d = await getPublicEvent(slug);
-  return d ? { title: d.event.title, description: d.event.summary || undefined } : { title: "Event not found" };
+  if (!d) return { title: "Event not found", robots: { index: false } };
+  const { event } = d;
+  const description = event.summary || `${event.title} at ${event.venueName}, ${event.city}. Get tickets on TikoSoko.`;
+  return {
+    title: `${event.title} tickets`,
+    description,
+    alternates: { canonical: `/events/${event.slug}` },
+    openGraph: { title: event.title, description, siteName: "TikoSoko", images: event.coverImageUrl ? [event.coverImageUrl] : undefined },
+  };
 }
 
 export default async function EventPage({ params }: PageProps<"/events/[slug]">) {
@@ -42,5 +51,11 @@ export default async function EventPage({ params }: PageProps<"/events/[slug]">)
         <p className="text-xs text-subtle">Sold by fans who can&apos;t make it. Prices include the 10% resale fee.</p>
       </section>
     ) : null;
-  return <EventDetailView detail={detail} mode="public" resale={resale} />;
+  return (
+    <>
+      {/* "<" is escaped so event text can't close the script tag. */}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(eventJsonLd(detail)).replace(/</g, "\\u003c") }} />
+      <EventDetailView detail={detail} mode="public" resale={resale} />
+    </>
+  );
 }
